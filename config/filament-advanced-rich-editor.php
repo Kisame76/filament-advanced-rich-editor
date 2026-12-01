@@ -197,7 +197,7 @@ return [
     */
     'more' => [
         'subscript', 'superscript', 'code', 'codeBlock', 'blockquote', 'clearFormatting', 'horizontalRule',
-        'pageBreak', 'details',
+        'pageBreak', 'footnote', 'details',
         'emoji', 'characters',
         'lock',
     ],
@@ -539,7 +539,7 @@ return [
                 'blockquote', 'codeBlock', 'callouts',
             ],
             'insert' => [
-                'image', 'attachFiles', 'embed', 'linkPreview', 'video', 'audio', 'file', 'table', 'horizontalRule', 'pageBreak', 'details',
+                'image', 'attachFiles', 'embed', 'linkPreview', 'video', 'audio', 'file', 'table', 'horizontalRule', 'pageBreak', 'footnote', 'details',
                 'emoji', 'characters',
                 'dateTime', 'snippets', 'customBlocks', 'mergeTags',
             ],
@@ -1154,6 +1154,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Footnotes
+    |--------------------------------------------------------------------------
+    | A raised number in the text and the note it stands for, in a numbered list at the
+    | end of the document - stored that way, so the markup reads as footnotes on any
+    | page. The editor keeps the two in step: a new marker brings its note, a deleted one
+    | takes it away, and the numbers follow the order of the text. A PDF prints the notes
+    | at the end, a Word file as real footnotes at the foot of the page.
+    |
+    | Off, because most fields never need one. 'footnote' stays in 'more' and in the
+    | slash menu and resolves to nothing while this is off. Footnotes already stored
+    | render either way. Per field: `->footnotes()`.
+    */
+    'footnotes' => false,
+
+    /*
+    |--------------------------------------------------------------------------
     | Page view
     |--------------------------------------------------------------------------
     | Draws the editor as a sheet of paper rather than a column of text: the width of the
@@ -1746,6 +1762,7 @@ return [
         'task_list' => 'arte-task-list',
         'description_list' => 'arte-description-list',
         'page_break' => 'arte-page-break',
+        'footnote' => 'arte-footnote',
         'blockquote' => 'arte-message-square-quote',
 
         // The callouts: the circled i for the whole family, then what each kind is.

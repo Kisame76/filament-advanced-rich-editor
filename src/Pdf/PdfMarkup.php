@@ -69,6 +69,7 @@ class PdfMarkup
         $this->reduceStyles();
         $this->centreAutoMargins();
         $this->dropTrailingPageBreaks();
+        $this->raiseFootnoteMarkers();
 
         $root = $this->document->getElementById('arte-pdf-root');
 
@@ -494,6 +495,43 @@ class PdfMarkup
         }
 
         return false;
+    }
+
+    /**
+     * A footnote's number raised the way DomPDF can raise it: the link outside, the `<sup>`
+     * inside it.
+     *
+     * Stored markup is `<sup><a>1</a></sup>`, which is how a page writes a footnote, and
+     * DomPDF lifts the text of a `<sup>` only where it stands in the `<sup>` itself - the
+     * number inside the link stays on the line, `vertical-align` on the link or not.
+     * Measured. The element the marker was becomes a `<span>` that keeps its class and id,
+     * so the stylesheet and a link to it still find it; Chromium raises both forms alike.
+     */
+    protected function raiseFootnoteMarkers(): void
+    {
+        foreach ($this->query('//sup[@data-type="footnoteReference"]') as $marker) {
+            $span = $this->document->createElement('span');
+
+            foreach (iterator_to_array($marker->attributes ?? []) as $attribute) {
+                $span->setAttribute($attribute->nodeName, (string) $attribute->nodeValue);
+            }
+
+            foreach (iterator_to_array($marker->childNodes) as $child) {
+                if (($child instanceof DOMElement) && (strtolower($child->tagName) === 'a')) {
+                    $sup = $this->document->createElement('sup');
+
+                    while ($child->firstChild instanceof DOMNode) {
+                        $sup->appendChild($child->firstChild);
+                    }
+
+                    $child->appendChild($sup);
+                }
+
+                $span->appendChild($child);
+            }
+
+            $marker->parentNode?->replaceChild($span, $marker);
+        }
     }
 
     protected function unwrap(DOMElement $element): void

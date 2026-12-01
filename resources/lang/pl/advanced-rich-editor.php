@@ -22,6 +22,7 @@ return [
             'taskList' => 'todo, zadania, zadanie, checklista, checkbox',
             'descriptionList' => 'dl, słowniczek, slowniczek, definicje, pojęcia, glosariusz',
             'pageBreak' => 'podział strony, nowa strona, podział, drukuj, pdf, page break',
+            'footnote' => 'przypis, przypis dolny, odnośnik, fn, footnote',
             'blockquote' => 'cytat, cytowanie',
             'calloutNote' => 'uwaga, notatka, info, ramka, callout',
             'calloutTip' => 'wskazówka, porada, rada, ramka, callout',
@@ -180,6 +181,7 @@ return [
         'description_list' => 'Lista definicji',
 
         'page_break' => 'Podział strony',
+        'footnote' => 'Przypis',
 
         'callouts' => 'Ramka',
         'language' => 'Język',
@@ -630,12 +632,19 @@ return [
             'failed' => 'Nie udało się utworzyć pliku Word',
         ],
     ],
+    // The heading over the notes in the editor, and the link from a note back to its marker.
+    'footnotes' => [
+        'label' => 'Przypisy',
+        'back' => 'Powrót do tekstu',
+        'reference' => 'Przypis :number',
+    ],
     'page_view' => [
         'zoom' => 'Powiększenie',
         'zoom_in' => 'Powiększ',
         'zoom_out' => 'Pomniejsz',
         'reset' => 'Rzeczywisty rozmiar',
         'fit' => 'Dopasuj do szerokości',
+        'page' => 'Strona :page z :pages',
         'portrait' => 'Pionowo',
         'landscape' => 'Poziomo',
     ],

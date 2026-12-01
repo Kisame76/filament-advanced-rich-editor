@@ -1122,7 +1122,8 @@ list round it without leaving empty parts behind.
 The saved markup carries `fi-arte-description-list` on the `<dl>`, for the same reason the task
 list carries its classes: the stylesheet sets the term in bold and indents the description, in
 the editor, in a text entry and on your own front end. Filament's prose has no rules for `dl`.
-A stored list renders whether or not the field that renders it has the feature switched on.
+A stored list renders whether or not the field that renders it has the feature switched on,
+and opens in a field that has it off - see [Switched off, still stored](#switched-off-still-stored).
 
 ### Page breaks
 
@@ -1155,13 +1156,76 @@ and when stored HTML is loaded. Markdown has no pages, so `toMarkdown()` leaves 
 In a PDF two breaks in a row print a blank page between them, as a word processor would. A
 break with nothing after it is dropped, since it would only print an empty sheet - and in a
 [combined PDF](#pdf-export) each part starts on a page of its own anyway. A stored break
-renders whether or not the field that renders it has the feature switched on.
+renders whether or not the field that renders it has the feature switched on, and opens in a
+field that has it off - see [Switched off, still stored](#switched-off-still-stored).
+
+### Footnotes
+
+A raised number in the text and the note it stands for, in a numbered list at the end of the
+document - the footnote of a paper, a wiki page or a legal text. **Off by default:** most
+fields never need one. Switched on, it sits after the page break in the "More" dropdown and in
+the slash menu as `/footnote`, `/fn` or `/note`; the names are already in both lists and
+resolve to nothing while it is off.
+
+```php
+AdvancedRichEditor::make('content')->footnotes();   // default: config('...footnotes'), false
+```
+
+Inserting one puts the marker after the selection and the caret in a new, empty note at the
+end, the way Word does it. From there the editor keeps the two in step, whatever happens to
+the text:
+
+- the markers are numbered in the order they stand in, and the notes follow that order - move
+  a marker past another and both renumber;
+- deleting a marker takes its note with it, and undo brings both back;
+- a copied marker gets a note of its own, with a copy of the text; a cut and pasted one gets
+  its own text back;
+- the list is always the last thing in the document, and deleting it, or writing below it,
+  does not lose a note - it comes back, at the end, for as long as its marker is there.
+
+Clicking a marker takes the caret to its note, the arrow at the end of a note back to its
+marker, and hovering a marker shows the note's text. Backspace at the start of a note and
+Delete at its end stop there rather than merging two notes. A note holds paragraphs, with
+links and marks; a footnote inside a footnote is not a thing, so a marker pasted into a note
+is dropped. There is no keyboard shortcut: Word's Ctrl+Alt+F is find and replace here.
+
+What is stored is the footnote as any page would write it, so it reads as one without this
+package:
+
+```html
+<p>Paris<sup class="fi-arte-footnote-ref" data-type="footnoteReference" data-id="k3j9x2pq" id="fnref-k3j9x2pq"><a href="#fn-k3j9x2pq" role="doc-noteref">1</a></sup> is big.</p>
+<ol class="fi-arte-footnotes" data-type="footnotes">
+    <li class="fi-arte-footnote" data-type="footnote" data-id="k3j9x2pq" id="fn-k3j9x2pq"><p>The capital of France.</p></li>
+</ol>
+```
+
+The renderer adds the way back - `↩` after each note, linked to its marker - and counts the
+numbers again rather than trusting the stored ones, so a document assembled by hand cannot
+print two ones. `toText()` and `toExcerpt()` leave the markers out: as text a marker is a digit
+glued to the word before it. The notes' own text stays, for a search index.
+
+Elsewhere:
+
+- **Markdown** writes `[^1]` in the text and `[^1]: The note.` at the end, and reads it back
+  into the same footnotes - see [Markdown](#markdown).
+- **A PDF** prints the notes where the document keeps them, at its end - in a
+  [combined PDF](#pdf-export) at the end of each part, with each part's ids its own. Neither
+  DomPDF nor Chromium can float a note to the foot of its page.
+- **A Word file** has real footnotes - Word sets each at the foot of the page its marker is
+  on, and numbers them itself. See [Word export](#word-export).
+
+Stored footnotes render whether or not the field that renders them has the feature switched
+on, and open in a field that has it off - see
+[Switched off, still stored](#switched-off-still-stored). A published config file from before this feature needs `'footnote'` added to its `more`
+list and the slash menu's `insert` group, next to `'pageBreak'`, for the button and the slash
+entry to appear.
 
 ### Page view
 
-The editor drawn as a sheet of paper instead of a column of text: the width of the page, its
-margins, at least one page tall, on a desk around it - and a page break as the gap between
-two sheets. **Off by default.** What is stored does not change: it is still flowing text,
+The editor drawn as sheets of paper instead of a column of text, the way Word lays a document
+out: the width of the page, its margins, one sheet after another on a desk around them, with a
+strip of desk between two sheets wherever the text runs past the end of a page or a page break
+ends one. **Off by default.** What is stored does not change: it is still flowing text,
 which is what a web page needs, and the format belongs to the field, not to the document.
 
 ```php
@@ -1175,7 +1239,8 @@ where they break in the PDF. A format of its own is `a4`, `a3`, `a5`, `letter` o
 `pageMargins()` reads millimetres the way CSS reads its shorthand. Project-wide:
 `page_view => true` or a format.
 
-A bar over the sheet names the format and holds the zoom: smaller, the size it is at (click
+A bar over the sheet names the format and the page the caret is on - "A4 · Portrait · Page 2 of
+5" - and holds the zoom: smaller, the size it is at (click
 for 100 %), larger, and fit to the width. It starts at the width that fits and never larger
 than the sheet itself, so a page view in a narrow form does not have to scroll sideways; a
 size somebody chooses is remembered in their browser for every field. The zoom is CSS `zoom`,
@@ -1187,8 +1252,26 @@ The desk scrolls sideways only while the sheet is zoomed wider than it is: a box
 clips whatever is positioned outside it, the toolbar over a picture among them. Under a
 `maxHeight()` the sheet is the window that scrolls, and does not insist on being a page tall.
 
-The page view shows where a page break ends a page. It does not predict where the PDF will
-break a page that simply runs full - that is the engine's layout, made when it prints.
+**How the text is cut into pages.** After every change the editor measures its blocks - a
+paragraph, a heading, a list, a table, a picture - and lays them out again on paper: a block
+that would run past the end of its page goes to the top of the next one, its own space above
+dropped there, as a word processor drops it. A heading goes over with the block after it rather
+than standing alone at the foot of a page. A page break fills the rest of its page. Nothing of
+this is stored - the gaps are drawn around the document, not written into it - and the last
+sheet is a whole page however little is on it.
+
+Two things set it apart from Word, and both are what keeps it cheap enough to run on every
+keystroke:
+
+- **Blocks are not split.** A paragraph that does not fit moves over whole, where Word would
+  carry its last lines across; a block taller than a page - a long list or table - stretches
+  its page rather than running on to the next.
+- **It is the editor's layout, not the PDF's.** The sheet, the margins and the line breaks are
+  the PDF's, so the pages come out close, but the engine sets its own fonts when it prints and
+  can break a line or two earlier or later. A page break is the way to be sure.
+
+Measured on a document of 340 blocks: the measuring takes one to three milliseconds a
+keystroke, once per frame however much is typed in it.
 
 ### Lists: markers, numbering and direction
 
@@ -5193,6 +5276,17 @@ Bank
 : The side of a river.
 ```
 
+**Footnotes keep their place.** A marker becomes `[^1]` where it stood and the notes are
+written at the very end, numbered in order, a second paragraph of a note indented under it:
+
+```
+Paris[^1] is big.
+
+[^1]: The capital of France.
+
+    More in the suburbs.
+```
+
 ```php
 AdvancedRichContentRenderer::make($article->content)
     ->toMarkdown(['header_style' => 'setext']);      // overrules the default
@@ -5225,8 +5319,10 @@ looking like content. Five decisions cover them, and the first four are not pref
   link reference definition: the note's text disappears from the document and the marker
   before it becomes a link pointing at what used to be the note. Both halves are wrong and
   neither shows up as an error, because a link is perfectly valid markup. With it, a
-  footnote is something this schema *can* hold — a superscript marker, a rule, and a
-  numbered list of notes.
+  footnote arrives as one of the editor's [footnotes](#footnotes): a marker that knows its
+  note, and the note in the list at the end. Markdown lets two markers share a note; the
+  editor gives every marker its own, as Word does, so the second gets a copy and the next
+  number. A list or a code block inside a note is kept as a paragraph of its text.
 - **Definition lists are parsed** with CommonMark's description list extension, so the
   `Term` / `: Description` spelling the export writes comes back as a list rather than as a
   paragraph followed by a line starting with a colon. A loose list - a blank line between a
@@ -5235,9 +5331,9 @@ looking like content. Five decisions cover them, and the first four are not pref
   field with definition lists switched off - the default - shows its terms and descriptions as
   plain paragraphs when the document is opened in it. Switch them on where imported
   glossaries are edited.
-- **Its plumbing is not.** The extension links marker and note to each other by id, and ids
-  are not attributes this schema keeps — so the anchors would arrive pointing at nothing
-  and the `↩` would be a glyph to delete by hand. Both go; the marker stays.
+- **Its plumbing is not.** The extension links marker and note to each other by ids of its
+  own, puts a rule over the notes and a `↩` after each. All of that goes: the ids are taken
+  from the labels, and the editor and the renderer draw the rest themselves.
 - **Loose content is put back into a paragraph.** Raw HTML is part of Markdown, so
   `Ein <div>roh</div> Wort` converts to `<p>Ein <div>roh</div> Wort</p>` — and a `<div>`
   inside a `<p>` closes that paragraph while the markup is parsed, which leaves the words
@@ -5652,6 +5748,7 @@ lists, definition lists, file cards and column widths:
 | Callouts, quotations, code | A box of one cell: the callout's tint and bar, a bar beside the quotation, monospaced code with every space kept |
 | Pictures | Embedded from the bytes the export already read - PNG, JPEG and GIF as they are, WebP and BMP as PNG; an SVG leaves its description in brackets |
 | Links, file cards, link cards | Hyperlinks; a link to a heading in the document is a link to a bookmark on it |
+| Footnotes | Word's own footnotes at the foot of the page, numbered by Word; the list at the end is not written |
 | Page breaks, horizontal rules, definition lists, details | A page break, a line, a bold term over its indented description, the summary in bold over the content |
 
 The text is escaped on the way into the file - PHPWord writes it as it is unless told
@@ -6033,6 +6130,24 @@ them.
 
 ## Configuration
 
+### Switched off, still stored
+
+Switching a feature off takes its button away, never what was already written with it. The
+renderer reads every node and mark this package has whatever a field offers; the browser
+knows only what the field loaded - and handed one node it cannot read, the editor does not
+drop that node, it drops the document and opens empty. So a field loads the script for what
+its stored document holds, without the button: a field with definition lists off opens an
+imported glossary as one, editable, and offers no way to start another.
+
+It covers callouts, embeds, video and audio, file cards, link cards, locked parts, task
+lists, definition lists, page breaks, footnotes, and the font size, typeface, highlight,
+language and named-style marks. A field whose document holds none of them loads nothing more.
+
+What it cannot cover is a document that arrives after the editor was built: an action that
+sets the field's state to markup with, say, a footnote in it, on a field with footnotes off,
+reaches an editor that never loaded the script. Switch the feature on for a field such
+content is put into - `fromMarkdown()` writes task lists, definition lists and footnotes.
+
 ### What ships on
 
 Every feature below is on or off before you configure anything. The config key sets it for
@@ -6044,6 +6159,7 @@ the whole project; the method sets it for one field and wins.
 | Source view | `source_code` | `->sourceCode()` |
 | Definition lists | `description_list` | `->descriptionList()` |
 | Page breaks | `page_break` | `->pageBreak()` |
+| Footnotes | `footnotes` | `->footnotes()` |
 | Page view | `page_view` | `->page()` |
 | Marking styled text in the editor | `style_preview` | `->stylePreview()` |
 | `null` in the column for an empty document | `null_when_empty` | `->nullWhenEmpty()` |

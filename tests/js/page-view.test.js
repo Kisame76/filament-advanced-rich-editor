@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import pageViewExtension, {
     effectiveZoom,
     fitZoom,
+    pageAt,
+    paginate,
     percent,
     readMode,
     STORAGE_KEY,
@@ -37,7 +39,18 @@ describe('the settings the field hands over', () => {
         const element = document.createElement('div')
         element.dataset.artePage = JSON.stringify({ width: 210, labels: { fit: 'Fit width' } })
 
-        expect(settingsOf(element)).toEqual({ width: 210, labels: { fit: 'Fit width' } })
+        expect(settingsOf(element)).toEqual({ width: 210, height: null, margins: [0, 0, 0, 0], labels: { fit: 'Fit width' } })
+    })
+
+    it('are the height and the margins too, which is what cuts the sheet into pages', () => {
+        const element = document.createElement('div')
+        element.dataset.artePage = JSON.stringify({ width: 210, height: 297, margins: [20, 15, 25, 15], labels: {} })
+
+        expect(settingsOf(element)).toEqual({ width: 210, height: 297, margins: [20, 15, 25, 15], labels: {} })
+
+        // A height the margins leave no room in is no page at all.
+        element.dataset.artePage = JSON.stringify({ width: 210, height: 40, margins: [20, 15, 25, 15] })
+        expect(settingsOf(element).height).toBeNull()
     })
 
     it('are nothing where there is no sheet to read', () => {
@@ -132,7 +145,20 @@ describe('what the browser remembers', () => {
 
 describe('the bar', () => {
     const start = ({ settings = { width: 210, labels: { sheet: 'A4 · Portrait', zoomIn: 'Zoom in', fit: 'Fit width' } }, room = 1000 } = {}) => {
-        window.FilamentRichEditor = { tiptap: { core: { Extension: { create: (definition) => definition } } } }
+        window.FilamentRichEditor = {
+            tiptap: {
+                core: { Extension: { create: (definition) => definition } },
+                pmState: {
+                    Plugin: class {
+                        constructor(spec) {
+                            this.spec = spec
+                        }
+                    },
+                    PluginKey: class {},
+                },
+                pmView: { Decoration: { widget: () => ({}) }, DecorationSet: { empty: {}, create: () => ({}) } },
+            },
+        }
 
         const desk = document.createElement('div')
         const sheet = document.createElement('div')
@@ -225,5 +251,91 @@ describe('the bar', () => {
 
         expect(pageViewExtension()).toBeNull()
         expect(error).toHaveBeenCalledOnce()
+    })
+})
+
+/**
+ * A block as `paginate()` reads one: its height and margins, in pixels.
+ */
+const block = (height, extra = {}) => ({ height, marginTop: 10, marginBottom: 10, pageBreak: false, keepWithNext: false, ...extra })
+
+/**
+ * A small sheet that is easy to count on: 100 pixels of text per page, 20 of margin above and
+ * below, a strip of 10 between two sheets.
+ */
+const SHEET = { content: 100, marginTop: 20, marginBottom: 20, strip: 10 }
+
+describe('where the sheets end', () => {
+    it('is nowhere while everything fits on one page', () => {
+        expect(paginate([block(40), block(40)], SHEET)).toEqual({ gaps: [], pages: 1 })
+    })
+
+    it('moves a block that would run past the end of its page to the top of the next', () => {
+        // Tops at 10 and 60; the second ends at 100, the third would end at 150.
+        const { gaps, pages } = paginate([block(40), block(40), block(40)], SHEET)
+
+        expect(pages).toBe(2)
+        // After the second block and its margin (110), to the next page's text (100 + 20 + 10
+        // + 20 = 150), less the third block's own top margin, which the page drops.
+        expect(gaps).toEqual([{ index: 2, height: 30, strip: 10 }])
+    })
+
+    it('counts from the top of the new page on, page after page', () => {
+        const { gaps, pages } = paginate([block(60), block(60), block(60), block(60)], SHEET)
+
+        expect(pages).toBe(4)
+        expect(gaps.map((gap) => gap.index)).toEqual([1, 2, 3])
+    })
+
+    it('lets a block taller than a page stretch it, rather than moving it on forever', () => {
+        const { gaps, pages } = paginate([block(250), block(20)], SHEET)
+
+        expect(pages).toBe(2)
+        // The tall block ends at 260 and its page with it; the gap runs from its margin (270)
+        // to the next page's text (310), less the next block's own top margin.
+        expect(gaps).toEqual([{ index: 1, height: 30, strip: 10 }])
+    })
+
+    it('fills the rest of the page before a page break, and starts the next page after it', () => {
+        const pageBreak = block(10, { pageBreak: true, marginTop: 20, marginBottom: 20 })
+        const { gaps, pages } = paginate([block(30), pageBreak, block(30)], SHEET)
+
+        expect(pages).toBe(2)
+        // White from the first block's margin (50) to the end of the page (100), no strip: the
+        // break draws its own.
+        expect(gaps).toEqual([{ index: 1, height: 50, strip: null }])
+    })
+
+    it('does not fill a page a block already ran to the end of', () => {
+        const pageBreak = block(10, { pageBreak: true, marginTop: 20, marginBottom: 20 })
+
+        expect(paginate([block(95), pageBreak], SHEET).gaps).toEqual([])
+    })
+
+    it('takes a heading over with the block after it, rather than leaving it at the foot of a page', () => {
+        const heading = block(20, { keepWithNext: true })
+        const { gaps } = paginate([block(40), heading, block(40)], SHEET)
+
+        // The heading would end at 80 and fit; the text after it would not.
+        expect(gaps.map((gap) => gap.index)).toEqual([1])
+    })
+
+    it('leaves a heading where it is when the two would not fit on a page together anyway', () => {
+        const heading = block(20, { keepWithNext: true })
+
+        expect(paginate([block(40), heading, block(150)], SHEET).gaps.map((gap) => gap.index)).toEqual([2])
+    })
+
+    it('never moves the first block on a page, which would leave the page empty', () => {
+        expect(paginate([block(120)], SHEET)).toEqual({ gaps: [], pages: 1 })
+    })
+})
+
+describe('the page the caret is on', () => {
+    it('is one more than the page ends before it', () => {
+        expect(pageAt(5, [])).toBe(1)
+        expect(pageAt(5, [10, 20])).toBe(1)
+        expect(pageAt(15, [10, 20])).toBe(2)
+        expect(pageAt(25, [10, 20])).toBe(3)
     })
 })

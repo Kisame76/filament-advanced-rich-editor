@@ -357,6 +357,52 @@ describe('blocks', function (): void {
         expect($xml->query('//w:br[@w:type="page"]')->length)->toBe(1);
     });
 
+    it('writes footnotes as Word\'s own, at the foot of the page, and not the list they stood in', function (): void {
+        $document = ['type' => 'doc', 'content' => [
+            ['type' => 'paragraph', 'content' => [
+                ['type' => 'text', 'text' => 'Paris'],
+                ['type' => 'footnoteReference', 'attrs' => ['id' => 'capital', 'number' => 1]],
+                ['type' => 'text', 'text' => ' is big.'],
+            ]],
+            ['type' => 'footnotes', 'content' => [
+                ['type' => 'footnote', 'attrs' => ['id' => 'capital'], 'content' => [
+                    ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'The capital of '], ['type' => 'text', 'text' => 'France', 'marks' => [['type' => 'italic']]], ['type' => 'text', 'text' => '.']]],
+                    ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'Second line.']]],
+                ]],
+            ]],
+        ]];
+
+        $docx = RichEditorDocx::make($document)->toString();
+        $body = (string) docxPart($docx, 'word/document.xml');
+        $notes = docxXml($docx, 'word/footnotes.xml');
+
+        expect(docxXml($docx)->query('//w:footnoteReference')->length)->toBe(1)
+            // The sentence carries on where the marker stands.
+            ->and(docxXml($docx)->query('//w:p[.//w:footnoteReference]//w:t[contains(., "is big.")]')->length)->toBe(1)
+            ->and($body)->not->toContain('The capital of')
+            ->and($body)->not->toContain('↩')
+            ->and($notes->query('//w:footnote//w:t[contains(., "The capital of")]')->length)->toBe(1)
+            ->and($notes->query('//w:footnote//w:r[w:t[.="France"]]/w:rPr/w:i')->length)->toBe(1)
+            // Two paragraphs of a note are two lines of one footnote.
+            ->and($notes->query('//w:footnote[.//w:t[contains(., "Second line.")]]//w:br')->length)->toBe(1)
+            ->and((string) docxPart($docx, 'word/footnotes.xml'))->not->toContain('↩');
+    });
+
+    it('keeps two articles\' first notes apart in a combined file', function (): void {
+        $part = fn (string $note): string => '<p>Text<sup class="fi-arte-footnote-ref" data-type="footnoteReference" data-id="1" id="fnref-1"><a href="#fn-1" role="doc-noteref">1</a></sup></p>'
+            .'<ol class="fi-arte-footnotes" data-type="footnotes"><li class="fi-arte-footnote" data-type="footnote" data-id="1" id="fn-1"><p>'.$note.'</p></li></ol>';
+
+        $docx = RichEditorDocx::combine([
+            RichEditorDocx::make($part('First article\'s note'))->title('One'),
+            RichEditorDocx::make($part('Second article\'s note'))->title('Two'),
+        ])->toString();
+
+        $notes = (string) docxPart($docx, 'word/footnotes.xml');
+
+        expect(docxXml($docx)->query('//w:footnoteReference')->length)->toBe(2)
+            ->and($notes)->toContain('First article', 'Second article');
+    });
+
     it('writes a file card as its name and size, linked to the file', function (): void {
         $docx = RichEditorDocx::make('<p><a data-type="file" href="https://site.test/storage/report.pdf" download="report.pdf"><span class="fi-arte-file-kind">PDF</span><span class="fi-arte-file-name">report.pdf</span><span class="fi-arte-file-size">88 KB</span></a></p>')->toString();
 

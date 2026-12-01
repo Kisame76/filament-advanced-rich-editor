@@ -22,6 +22,7 @@ return [
             'taskList' => 'todo, taken, takenlijst, checklist, afvinken',
             'descriptionList' => 'dl, woordenlijst, definities, begrippen, glossarium',
             'pageBreak' => 'pagina-einde, nieuwe pagina, einde, afdrukken, pdf, page break',
+            'footnote' => 'voetnoot, noot, eindnoot, bron, fn, footnote',
             'blockquote' => 'citaat, quote',
             'calloutNote' => 'notitie, info, opmerking, kader, callout',
             'calloutTip' => 'tip, hint, suggestie, kader, callout',
@@ -180,6 +181,7 @@ return [
         'description_list' => 'Definitielijst',
 
         'page_break' => 'Pagina-einde',
+        'footnote' => 'Voetnoot',
 
         'callouts' => 'Kader',
         'language' => 'Taal',
@@ -630,12 +632,19 @@ return [
             'failed' => 'Je Word-bestand kon niet worden gemaakt',
         ],
     ],
+    // The heading over the notes in the editor, and the link from a note back to its marker.
+    'footnotes' => [
+        'label' => 'Voetnoten',
+        'back' => 'Terug naar de tekst',
+        'reference' => 'Voetnoot :number',
+    ],
     'page_view' => [
         'zoom' => 'Zoom',
         'zoom_in' => 'Inzoomen',
         'zoom_out' => 'Uitzoomen',
         'reset' => 'Ware grootte',
         'fit' => 'Aanpassen aan breedte',
+        'page' => 'Pagina :page van :pages',
         'portrait' => 'Staand',
         'landscape' => 'Liggend',
     ],

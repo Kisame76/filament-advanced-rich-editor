@@ -9,7 +9,7 @@ it('parks the rarely used tools in a dropdown at the end of the toolbar', functi
     // The end of the aligned groups, not of the whole bar: what the menu holds are tools
     // for the text, so it travels with them rather than with the pinned corner.
     expect(array_slice(toolbarGroupsShape(editor()->getFlowToolbarButtons()), -1))->toBe([
-        ['dropdown:subscript,superscript,code,codeBlock,blockquote,clearFormatting,horizontalRule,pageBreak,details,emoji,characters,lock'],
+        ['dropdown:subscript,superscript,code,codeBlock,blockquote,clearFormatting,horizontalRule,pageBreak,footnote,details,emoji,characters,lock'],
     ]);
 });
 
@@ -33,6 +33,16 @@ it('offers the page break beside the horizontal rule once a field has it', funct
         ->toContain('horizontalRule', 'pageBreak')
         ->and(array_search('pageBreak', resolvedButtonNames(toolbarDropdown(editor()->pageBreak(), 'subscript')), strict: true))
         ->toBe(array_search('horizontalRule', resolvedButtonNames(toolbarDropdown(editor()->pageBreak(), 'subscript')), strict: true) + 1);
+});
+
+it('offers a footnote after the page break once a field has it', function (): void {
+    // Listed whether or not the field has it, and resolved away while it is off.
+    $names = resolvedButtonNames(toolbarDropdown(editor()->footnotes(), 'subscript'));
+
+    expect($names)->toContain('footnote')
+        ->and($names)->not->toContain('pageBreak')
+        ->and(array_search('footnote', $names, strict: true))->toBe(array_search('horizontalRule', $names, strict: true) + 1)
+        ->and(resolvedButtonNames(toolbarDropdown(editor()->footnotes()->pageBreak(), 'subscript')))->toContain('horizontalRule', 'pageBreak', 'footnote');
 });
 
 it('lets a field and the config file say what goes in there', function (): void {

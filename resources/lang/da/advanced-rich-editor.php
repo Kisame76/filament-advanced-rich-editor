@@ -22,6 +22,7 @@ return [
             'taskList' => 'todo, opgaver, tjekliste, afkrydsning',
             'descriptionList' => 'dl, ordliste, definitioner, begreber, leksikon',
             'pageBreak' => 'sideskift, ny side, skift, udskriv, pdf, page break',
+            'footnote' => 'fodnote, note, slutnote, kilde, fn, footnote',
             'blockquote' => 'citat',
             'calloutNote' => 'note, bemærk, info, infoboks, boks, callout',
             'calloutTip' => 'tip, råd, forslag, boks, callout',
@@ -180,6 +181,7 @@ return [
         'description_list' => 'Definitionsliste',
 
         'page_break' => 'Sideskift',
+        'footnote' => 'Fodnote',
 
         'callouts' => 'Infoboks',
         'language' => 'Sprog',
@@ -629,12 +631,19 @@ return [
             'failed' => 'Din Word-fil kunne ikke oprettes',
         ],
     ],
+    // The heading over the notes in the editor, and the link from a note back to its marker.
+    'footnotes' => [
+        'label' => 'Fodnoter',
+        'back' => 'Tilbage til teksten',
+        'reference' => 'Fodnote :number',
+    ],
     'page_view' => [
         'zoom' => 'Zoom',
         'zoom_in' => 'Zoom ind',
         'zoom_out' => 'Zoom ud',
         'reset' => 'Faktisk størrelse',
         'fit' => 'Tilpas til bredde',
+        'page' => 'Side :page af :pages',
         'portrait' => 'Stående',
         'landscape' => 'Liggende',
     ],

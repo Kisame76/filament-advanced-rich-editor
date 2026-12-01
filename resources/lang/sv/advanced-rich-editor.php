@@ -22,6 +22,7 @@ return [
             'taskList' => 'todo, uppgifter, checklista, kryssruta, att göra',
             'descriptionList' => 'dl, ordlista, definitioner, begrepp, lexikon',
             'pageBreak' => 'sidbrytning, ny sida, brytning, skriv ut, pdf, page break',
+            'footnote' => 'fotnot, not, slutnot, källa, fn, footnote',
             'blockquote' => 'citat',
             'calloutNote' => 'notera, anteckning, info, infobox, ruta, callout',
             'calloutTip' => 'tips, råd, förslag, ruta, callout',
@@ -180,6 +181,7 @@ return [
         'description_list' => 'Definitionslista',
 
         'page_break' => 'Sidbrytning',
+        'footnote' => 'Fotnot',
 
         'callouts' => 'Inforuta',
         'language' => 'Språk',
@@ -630,12 +632,19 @@ return [
             'failed' => 'Din Word-fil kunde inte skapas',
         ],
     ],
+    // The heading over the notes in the editor, and the link from a note back to its marker.
+    'footnotes' => [
+        'label' => 'Fotnoter',
+        'back' => 'Tillbaka till texten',
+        'reference' => 'Fotnot :number',
+    ],
     'page_view' => [
         'zoom' => 'Zoom',
         'zoom_in' => 'Zooma in',
         'zoom_out' => 'Zooma ut',
         'reset' => 'Verklig storlek',
         'fit' => 'Anpassa till bredd',
+        'page' => 'Sida :page av :pages',
         'portrait' => 'Stående',
         'landscape' => 'Liggande',
     ],

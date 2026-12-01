@@ -190,7 +190,7 @@ class ToolbarPresets
                 ],
                 'more' => [
                     'subscript', 'superscript', 'code', 'codeBlock', 'blockquote', 'clearFormatting', 'horizontalRule',
-                    'pageBreak', 'details',
+                    'pageBreak', 'footnote', 'details',
                     'emoji', 'characters',
                     'lock',
                 ],
@@ -232,7 +232,7 @@ class ToolbarPresets
                 'more' => [
                     'subscript', 'superscript', 'strike', 'code', 'codeBlock', 'blockquote', 'clearFormatting',
                     'horizontalRule',
-                    'pageBreak', 'details',
+                    'pageBreak', 'footnote', 'details',
                     'emoji', 'characters',
                     'lock',
                 ],

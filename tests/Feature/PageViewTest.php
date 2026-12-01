@@ -63,6 +63,9 @@ it('names the zoom in the language of whoever looks at it', function (): void {
     expect(editor()->page()->getPageViewSettingsForJs()['labels'] ?? [])->toMatchArray([
         'zoomIn' => 'Vergrößern',
         'fit' => 'An Breite anpassen',
+        // The page the caret is on, filled in by `page-view.js` once it has cut the sheet
+        // into pages.
+        'page' => 'Seite :page von :pages',
         'sheet' => 'A4 · Hochformat',
     ]);
 });

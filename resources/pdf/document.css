@@ -347,6 +347,35 @@ tr {
     page-break-inside: avoid;
 }
 
+/* -- Footnotes ------------------------------------------------------------ */
+
+/* The notes print where the document keeps them, at its end - a part's at the end of the
+   part. DomPDF has no foot of the page to float them to, and neither has Chromium. */
+.fi-arte-footnote-ref a {
+    color: #2563eb;
+    text-decoration: none;
+}
+
+ol.fi-arte-footnotes {
+    margin: 16pt 0 0 0;
+    padding: 6pt 0 0 18pt;
+    border-top: 1px solid #d4d4d8;
+    font-size: 9pt;
+}
+
+.fi-arte-footnote {
+    margin: 0 0 3pt 0;
+}
+
+.fi-arte-footnote p {
+    margin: 0;
+}
+
+/* A way back to the marker is for a screen; on paper it is an arrow pointing nowhere. */
+.fi-arte-footnote-back {
+    display: none;
+}
+
 /* -- Media ---------------------------------------------------------------- */
 
 img {

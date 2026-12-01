@@ -220,10 +220,11 @@
 /* -------------------------------------------------------------------------- */
 
 /*
- * The field drawn as a sheet of paper on a desk: the document is the sheet - its width, its
- * margins as padding, at least one page tall - and the box around it is the desk. Everything
- * comes from the --fi-arte-page-* properties the field writes on its wrapper (`ShowsPages`),
- * so the first paint is already a page; `page-view.js` only adds the zoom.
+ * The field drawn as sheets of paper on a desk: the document is the sheet - its width, its
+ * margins as padding, a whole number of pages tall - and the box around it is the desk.
+ * Everything comes from the --fi-arte-page-* properties the field writes on its wrapper
+ * (`ShowsPages`), so the first paint is already a page; `page-view.js` adds the zoom, and
+ * cuts the sheet into pages with a gap wherever a block would run past the end of one.
  *
  * Five classes deep on purpose: the height cap further up styles the same element with
  * four, and the sheet's own margins have to win over the room it makes for its scrollbar.
@@ -251,7 +252,10 @@
     box-sizing: border-box;
     width: var(--fi-arte-page-width);
     max-width: none;
-    min-height: var(--fi-arte-page-height);
+    /* As many pages as the text runs to, and the strips between them: the last sheet is a
+       whole page however little is on it. The count is the script's, one until it has
+       measured. */
+    min-height: calc(var(--fi-arte-page-height) * var(--fi-arte-page-count, 1) + 1.25rem * (var(--fi-arte-page-count, 1) - 1));
     margin-inline: auto;
     padding: var(--fi-arte-page-margin-top) var(--fi-arte-page-margin-right) var(--fi-arte-page-margin-bottom) var(--fi-arte-page-margin-left);
     background-color: #ffffff;
@@ -291,6 +295,29 @@
     inset-block-start: 50%;
 }
 
+/* Where one sheet ends and the next begins, between two blocks: the rest of the page in the
+   sheet's white, then - where the gap has one - the strip of desk across the full width of
+   the sheet, then the next page's top margin. Drawn by `page-view.js`, never saved. */
+.fi-fo-rich-editor.fi-arte.fi-arte-paged .fi-fo-rich-editor-content .fi-arte-page-gap {
+    position: relative;
+    margin: 0;
+    padding: 0;
+    pointer-events: none;
+    user-select: none;
+}
+
+.fi-fo-rich-editor.fi-arte.fi-arte-paged .fi-fo-rich-editor-content .fi-arte-page-gap-strip {
+    position: absolute;
+    inset-inline-start: calc(var(--fi-arte-page-margin-left) * -1);
+    inset-inline-end: calc(var(--fi-arte-page-margin-right) * -1);
+    background-color: var(--gray-100, #f4f4f5);
+    box-shadow: inset 0 3px 3px -3px rgb(0 0 0 / 0.18), inset 0 -3px 3px -3px rgb(0 0 0 / 0.18);
+}
+
+.fi-fo-rich-editor.fi-arte.fi-arte-paged .fi-fo-rich-editor-content .fi-arte-page-gap-strip:where(.dark, .dark *) {
+    background-color: var(--gray-950, #09090b);
+}
+
 /* The bar over the sheet: its format at the start, the zoom at the end. It stays in view
    while a sheet zoomed wider than the desk is scrolled sideways. */
 .fi-arte-page-bar {
@@ -312,6 +339,15 @@
 
 .fi-arte-page-bar-sheet {
     margin-inline-end: auto;
+}
+
+/* "Page 2 of 3", after the format, once the sheets are measured. */
+.fi-arte-page-bar-position:not(:empty)::before {
+    content: ' · ';
+}
+
+.fi-arte-page-bar-position {
+    font-variant-numeric: tabular-nums;
 }
 
 .fi-arte-page-bar-button {
@@ -685,6 +721,136 @@
 .fi-arte-description-list > dd {
     margin-block: 0.125em 0;
     margin-inline-start: 1.5em;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Footnotes                                                                  */
+/* -------------------------------------------------------------------------- */
+
+/*
+ * In the stored content like the definition list, so not scoped under .fi-arte: a marker
+ * and its note have to read as a footnote in a text entry and on a front end too. The
+ * marker is a raised number that does not look like a link in the sentence; the notes are
+ * set smaller, under a short rule, the way a printed page sets them.
+ */
+/* Raised by an offset rather than by `vertical-align: super`, which is what Tailwind's base
+   does for every `sup` - the two together lift the number twice. */
+.fi-arte-footnote-ref {
+    position: relative;
+    inset-block-start: -0.5em;
+    font-size: 0.75em;
+    line-height: 0;
+    vertical-align: baseline;
+}
+
+.fi-arte-footnote-ref > a {
+    padding-inline: 0.0625em;
+    text-decoration: none;
+}
+
+.fi-arte-footnotes {
+    position: relative;
+    margin-block-start: 2em;
+    padding-block-start: 1em;
+    font-size: 0.875em;
+}
+
+/* The short rule over the notes, drawn rather than bordered so it does not run the width. */
+.fi-arte-footnotes::after {
+    content: '';
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    inline-size: 6rem;
+    border-block-start: 1px solid var(--gray-300, #d4d4d8);
+}
+
+.fi-arte-footnotes:where(.dark, .dark *)::after {
+    border-color: var(--gray-600, #52525b);
+}
+
+.fi-arte-footnotes > .fi-arte-footnote + .fi-arte-footnote {
+    margin-block-start: 0.25em;
+}
+
+.fi-arte-footnote > p {
+    margin-block: 0;
+}
+
+.fi-arte-footnote-back {
+    text-decoration: none;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Footnotes in the editor                                                    */
+/* -------------------------------------------------------------------------- */
+
+/*
+ * The marker is a node view with no link in it - a click takes the caret to the note, see
+ * `footnote.js` - so it is drawn as one: the panel's colour and a pointer. The list carries
+ * a heading of its own, the node view's `data-label`, translated by the field, and each note
+ * a button back to its marker at the end of its line.
+ */
+.fi-arte .fi-fo-rich-editor-content .fi-arte-footnote-ref {
+    padding-inline: 0.125em;
+    border-radius: 0.25rem;
+    color: var(--primary-600, #d97706);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.fi-arte .fi-fo-rich-editor-content .fi-arte-footnote-ref:where(.dark, .dark *) {
+    color: var(--primary-400, #fbbf24);
+}
+
+.fi-arte .fi-fo-rich-editor-content .fi-arte-footnote-ref.ProseMirror-selectednode {
+    background-color: var(--primary-500, #f59e0b);
+    color: #ffffff;
+}
+
+.fi-arte .fi-fo-rich-editor-content .fi-arte-footnotes::before {
+    content: attr(data-label);
+    display: block;
+    margin-block-end: 0.5em;
+    margin-inline-start: -1.5em;
+    color: var(--gray-500, #71717a);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.025em;
+    text-transform: uppercase;
+}
+
+.fi-arte .fi-fo-rich-editor-content .fi-arte-footnotes[data-label=""]::before {
+    display: none;
+}
+
+.fi-arte .fi-fo-rich-editor-content .fi-arte-footnote {
+    position: relative;
+    padding-inline-end: 1.75rem;
+}
+
+.fi-arte .fi-fo-rich-editor-content .fi-arte-footnote-content > p {
+    margin-block: 0;
+}
+
+/* The prose spaces every child of a list item after the first, which the button is. */
+.fi-arte .fi-fo-rich-editor-content button.fi-arte-footnote-back {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    inline-size: 1.5rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0.25rem;
+    background: none;
+    color: var(--gray-400, #a1a1aa);
+    line-height: inherit;
+    cursor: pointer;
+}
+
+.fi-arte .fi-fo-rich-editor-content button.fi-arte-footnote-back:hover {
+    color: var(--primary-600, #d97706);
 }
 
 /* -------------------------------------------------------------------------- */

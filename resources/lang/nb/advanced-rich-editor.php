@@ -22,6 +22,7 @@ return [
             'taskList' => 'todo, oppgaver, sjekkliste, gjøremål, avkrysning',
             'descriptionList' => 'dl, ordliste, definisjoner, begreper, leksikon',
             'pageBreak' => 'sideskift, ny side, skift, skriv ut, pdf, page break',
+            'footnote' => 'fotnote, note, sluttnote, kilde, fn, footnote',
             'blockquote' => 'sitat',
             'calloutNote' => 'merknad, notat, info, infoboks, boks, callout',
             'calloutTip' => 'tips, råd, forslag, boks, callout',
@@ -180,6 +181,7 @@ return [
         'description_list' => 'Definisjonsliste',
 
         'page_break' => 'Sideskift',
+        'footnote' => 'Fotnote',
 
         'callouts' => 'Infoboks',
         'language' => 'Språk',
@@ -629,12 +631,19 @@ return [
             'failed' => 'Word-filen kunne ikke lages',
         ],
     ],
+    // The heading over the notes in the editor, and the link from a note back to its marker.
+    'footnotes' => [
+        'label' => 'Fotnoter',
+        'back' => 'Tilbake til teksten',
+        'reference' => 'Fotnote :number',
+    ],
     'page_view' => [
         'zoom' => 'Zoom',
         'zoom_in' => 'Zoom inn',
         'zoom_out' => 'Zoom ut',
         'reset' => 'Faktisk størrelse',
         'fit' => 'Tilpass bredden',
+        'page' => 'Side :page av :pages',
         'portrait' => 'Stående',
         'landscape' => 'Liggende',
     ],

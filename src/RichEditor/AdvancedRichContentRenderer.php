@@ -18,6 +18,7 @@ use Kisame76\FilamentAdvancedRichEditor\FileAttachmentProviders\SpatieMediaLibra
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Contracts\TransformsRenderedHtml;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Markdown\DescriptionListConverter;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Markdown\FileCardConverter;
+use Kisame76\FilamentAdvancedRichEditor\RichEditor\Markdown\FootnoteMarkdown;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Markdown\ImportedMarkup;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Markdown\LooseText;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Markdown\PageBreakConverter;
@@ -37,6 +38,9 @@ use Kisame76\FilamentAdvancedRichEditor\RichEditor\Nodes\DescriptionList;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Nodes\DescriptionTerm;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Nodes\Embed;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Nodes\FileCard;
+use Kisame76\FilamentAdvancedRichEditor\RichEditor\Nodes\Footnote;
+use Kisame76\FilamentAdvancedRichEditor\RichEditor\Nodes\FootnoteList;
+use Kisame76\FilamentAdvancedRichEditor\RichEditor\Nodes\FootnoteReference;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Nodes\LinkPreview;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Nodes\Locked;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Nodes\Media;
@@ -60,6 +64,7 @@ use League\CommonMark\Extension\Footnote\FootnoteExtension;
 use League\HTMLToMarkdown\HtmlConverter;
 use ReflectionClass;
 use RuntimeException;
+use stdClass;
 use Throwable;
 use Tiptap\Core\Extension;
 use Tiptap\Editor;
@@ -682,6 +687,11 @@ class AdvancedRichContentRenderer extends RichContentRenderer
             // A page break, on the same rule: without its node a stored break is dropped, and
             // the printed page runs on where somebody asked for a new one.
             app(PageBreak::class),
+            // And footnotes, on the same rule: without the three nodes a marker is a raised
+            // number linking nowhere, and the notes are an ordinary numbered list.
+            app(FootnoteReference::class),
+            app(FootnoteList::class),
+            app(Footnote::class),
             app(FontSize::class),
             app(FontFamily::class),
             app(LineHeight::class),
@@ -803,7 +813,13 @@ class AdvancedRichContentRenderer extends RichContentRenderer
             $converter->getEnvironment()->addConverter(new DescriptionListConverter);
             $converter->getEnvironment()->addConverter(new PageBreakConverter);
 
-            return trim($converter->convert($this->toUnsafeHtml()));
+            // Footnotes around the converter rather than through it: `[^1]` needs a bracket
+            // the converter would escape, and the notes belong at the very end of the text
+            // rather than wherever the list happened to be.
+            return (new FootnoteMarkdown)->convert(
+                $this->toUnsafeHtml(),
+                static fn (string $html): string => trim($converter->convert($html)),
+            );
         });
     }
 
@@ -866,7 +882,9 @@ class AdvancedRichContentRenderer extends RichContentRenderer
         // own state cast puts in a field nobody has typed into.
         $document = $this->getEditor()->setContent(blank($html) ? '<p></p>' : $html)->getDocument();
 
-        return (new LooseText)->apply((array) $document);
+        // The number the import writes into a marker comes back as text inside it, which the
+        // editor's schema has no room for; the attribute already holds it.
+        return Footnotes::withoutDrawnContent((new LooseText)->apply((array) $document));
     }
 
     /**
@@ -986,6 +1004,10 @@ class AdvancedRichContentRenderer extends RichContentRenderer
         // the page, and the attribute it is stored in means nothing to a browser.
         $html = (new TableColumnWidths)->apply($html);
 
+        // Same again: a note on a page is one a reader has to be able to leave, and the link
+        // back to its marker has nowhere to live in the document itself.
+        $html = (new FootnoteLinks)->apply($html);
+
         // Before the sanitiser rather than after it: what a highlighter produces is markup,
         // and markup this package generates goes through the same door as everything else.
         $html = $this->codeHighlighter?->apply($html) ?? $html;
@@ -1020,11 +1042,17 @@ class AdvancedRichContentRenderer extends RichContentRenderer
      * below.
      */
     /**
-     * The document, loaded - with every page break a leaf, the way ProseMirror reads one.
+     * The document, loaded - with every page break and footnote marker a leaf, the way
+     * ProseMirror reads one, and the markers numbered in the order they stand in.
      *
      * The PHP parser reads the children of every element it maps, so a break another editor
-     * wrote would arrive with text inside it: CKEditor's holds a hidden `&nbsp;`. Done here,
-     * where `toHtml()`, `toText()` and `toArray()` all start, rather than in one of them.
+     * wrote would arrive with text inside it: CKEditor's holds a hidden `&nbsp;`. A marker
+     * arrives holding its own number and link, which this package wrote. Done here, where
+     * `toHtml()`, `toText()` and `toArray()` all start, rather than in one of them.
+     *
+     * The numbers are counted again rather than trusted: the editor keeps them in order, but
+     * a document assembled by hand or by a script could carry two ones, and a reader looking
+     * for note 1 should find one.
      */
     public function getEditor(): Editor
     {
@@ -1035,9 +1063,18 @@ class AdvancedRichContentRenderer extends RichContentRenderer
             return $editor;
         }
 
-        $editor->descendants(function (object &$node): void {
+        $markers = 0;
+
+        $editor->descendants(function (object &$node) use (&$markers): void {
             if (($node->type === PageBreak::$name) && property_exists($node, 'content')) {
                 unset($node->content);
+            }
+
+            if ($node->type === FootnoteReference::$name) {
+                unset($node->content);
+
+                $node->attrs ??= new stdClass;
+                $node->attrs->number = ++$markers;
             }
         });
 
@@ -1062,6 +1099,7 @@ class AdvancedRichContentRenderer extends RichContentRenderer
             $this->flattenMergeTagsForText($editor);
             $this->processMentions($editor);
             $this->flattenMentionsForText($editor);
+            $this->dropFootnoteMarkersForText($editor);
             $this->joinAdjacentText($editor);
 
             // The serialiser escapes every text node it walks, which is right on the way
@@ -1092,6 +1130,27 @@ class AdvancedRichContentRenderer extends RichContentRenderer
             $characters ?? (int) config('filament-advanced-rich-editor.excerpt.characters', 160),
             $end ?? (string) config('filament-advanced-rich-editor.excerpt.end', '…'),
         );
+    }
+
+    /**
+     * Takes every footnote marker out of the text.
+     *
+     * A marker is a number in a raised position, and as plain text it is a digit glued to
+     * the word before it - `Paris1 is` - in an excerpt, a search index and a meta
+     * description alike. The notes themselves stay: they are text somebody wrote.
+     */
+    protected function dropFootnoteMarkersForText(Editor $editor): void
+    {
+        $editor->descendants(function (object &$node): void {
+            if (! isset($node->content) || ! is_array($node->content)) {
+                return;
+            }
+
+            $node->content = array_values(array_filter(
+                $node->content,
+                static fn (mixed $child): bool => ! (is_object($child) && (($child->type ?? null) === FootnoteReference::$name)),
+            ));
+        });
     }
 
     /**

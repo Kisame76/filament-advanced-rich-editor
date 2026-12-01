@@ -64,6 +64,7 @@ use Kisame76\FilamentAdvancedRichEditor\RichEditor\Plugins\FindReplacePlugin;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Plugins\FocusModePlugin;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Plugins\FontFamilyPlugin;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Plugins\FontSizePlugin;
+use Kisame76\FilamentAdvancedRichEditor\RichEditor\Plugins\FootnotePlugin;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Plugins\FormatBrushPlugin;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Plugins\HelpPlugin;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Plugins\ImageCaptionPlugin;
@@ -140,6 +141,35 @@ class AdvancedRichEditor extends RichEditor
     use ShowsPages;
     use UploadsDocuments;
     use WritesWithoutAToolbar;
+
+    /**
+     * The nodes and marks the server reads whatever a field offers, by the scripts the browser
+     * needs to hold them - see `getStoredContentScripts()`.
+     *
+     * @var array<string, array<int, string>>
+     */
+    public const CONTENT_SCRIPTS = [
+        'callout' => ['callout'],
+        'embed' => ['embed'],
+        'media' => ['media'],
+        'file' => ['file-card'],
+        'linkPreview' => ['link-preview'],
+        'locked' => ['locked'],
+        'taskList' => ['task-list', 'task-item'],
+        'taskItem' => ['task-list', 'task-item'],
+        'descriptionList' => ['description-list'],
+        'descriptionTerm' => ['description-list'],
+        'descriptionDetails' => ['description-list'],
+        'pageBreak' => ['page-break'],
+        'footnoteReference' => ['footnote'],
+        'footnotes' => ['footnote'],
+        'footnote' => ['footnote'],
+        'fontSize' => ['font-size'],
+        'fontFamily' => ['font-family'],
+        'textBackground' => ['text-background'],
+        'language' => ['language'],
+        'styleClass' => ['style-class'],
+    ];
 
     protected string $view = 'filament-advanced-rich-editor::rich-editor';
 
@@ -339,6 +369,12 @@ class AdvancedRichEditor extends RichEditor
         $this->plugins(
             static fn (AdvancedRichEditor $component): array => $component->hasPageBreak()
                 ? [PageBreakPlugin::make()]
+                : [],
+        );
+
+        $this->plugins(
+            static fn (AdvancedRichEditor $component): array => $component->hasFootnotes()
+                ? [FootnotePlugin::make()]
                 : [],
         );
 
@@ -901,8 +937,9 @@ class AdvancedRichEditor extends RichEditor
     }
 
     /**
-     * The plugins' scripts, and the one that hands every editor the settings the page's
-     * editors share wherever this field has any of them to share.
+     * The plugins' scripts, the one that hands every editor the settings the page's editors
+     * share wherever this field has any of them to share, and the scripts for what the stored
+     * document holds that the field does not offer.
      *
      * `SharedSettings` writes the slash menu, the pickers' strings and the find bar's in full
      * on the first editor of a render only; this is what puts them back on the rest, before
@@ -919,7 +956,73 @@ class AdvancedRichEditor extends RichEditor
             $extensions[] = FilamentAsset::getScriptSrc('advanced-rich-editor/shared-settings', 'kisame76/filament-advanced-rich-editor');
         }
 
-        return $extensions;
+        return [...$extensions, ...$this->getStoredContentScripts($extensions)];
+    }
+
+    /**
+     * The scripts the browser needs to hold the stored document, where the field's own
+     * plugins do not bring them.
+     *
+     * The server reads every node and mark this package has, whether or not the field offers
+     * it - a renderer that has to be told is one that drops it. The browser knows only what
+     * the field loaded. So a field with definition lists switched off, opening a document
+     * that has one, was handed a node its schema did not have - and the editor does not drop
+     * the one node it cannot read, it drops the document: it opened empty, and the first
+     * keystroke made that the state a save would store.
+     *
+     * Each script here is loaded for what the document holds, without its button: the text
+     * can be read and edited, nothing new of the kind can be added. A field whose document
+     * holds none of them loads nothing more. A document that arrives after the editor was
+     * built - an action that sets the state - still needs the feature switched on.
+     *
+     * @param  array<string>  $loaded
+     * @return array<string>
+     */
+    public function getStoredContentScripts(array $loaded): array
+    {
+        $types = static::typesIn($this->toDocument($this->getState()) ?? []);
+        $scripts = [];
+
+        foreach (array_keys($types) as $type) {
+            foreach (static::CONTENT_SCRIPTS[$type] ?? [] as $asset) {
+                $source = FilamentAsset::getScriptSrc("advanced-rich-editor/{$asset}", 'kisame76/filament-advanced-rich-editor');
+
+                if (! in_array($source, $loaded, strict: true) && ! in_array($source, $scripts, strict: true)) {
+                    $scripts[] = $source;
+                }
+            }
+        }
+
+        return $scripts;
+    }
+
+    /**
+     * Every node and mark type in a document, as keys.
+     *
+     * @param  array<string, mixed>  $node
+     * @return array<string, true>
+     */
+    protected static function typesIn(array $node): array
+    {
+        $types = [];
+
+        if (is_string($node['type'] ?? null)) {
+            $types[$node['type']] = true;
+        }
+
+        foreach ((array) ($node['marks'] ?? []) as $mark) {
+            if (is_array($mark) && is_string($mark['type'] ?? null)) {
+                $types[$mark['type']] = true;
+            }
+        }
+
+        foreach ((array) ($node['content'] ?? []) as $child) {
+            if (is_array($child)) {
+                $types += static::typesIn($child);
+            }
+        }
+
+        return $types;
     }
 
     /**

@@ -44,6 +44,16 @@ All notable changes to `filament-advanced-rich-editor` will be documented in thi
   Chromium all break there without the package's stylesheet. A break another editor wrote is
   read as one, Markdown leaves it out, and a PDF drops one with nothing after it
 
+- Footnotes, `->footnotes()`, off by default: after the page break in "More" and in the
+  slash menu. A raised number in the text and its note in a numbered list at the end, stored
+  the way a page writes a footnote, so the markup reads as one without the package. The
+  editor keeps markers and notes in step as the text changes - numbered in order, a deleted
+  marker takes its note along, a copy gets a copy, a cut and pasted one gets its text back,
+  undo restores both - and a click on a marker goes to its note and back. Markdown writes and
+  reads `[^1]`, a PDF prints the notes at the end of each part, and a Word file has Word's own
+  footnotes at the foot of the page. A published config needs `'footnote'` added beside
+  `'pageBreak'` in `more` and in the slash menu's `insert` group
+
 - A Word export, `RichEditorDocx`, configured exactly as the PDF is - both now extend
   `Export\RichEditorExport` - with the sheet, the cover, the header and the footer with
   Word's own page fields, page breaks, and a combined document with Word's own table of
@@ -52,11 +62,13 @@ All notable changes to `filament-advanced-rich-editor` will be documented in thi
   callouts, code, pictures and links come through. PHPWord is a suggestion, not a
   dependency - `composer require phpoffice/phpword` where Word files are wanted
 
-- A page view, `->page()`, off by default: the editor drawn as a sheet - the PDF export's
-  configured one unless the field names a format, `->pageLandscape()`, `->pageMargins()` -
-  with a page break as the gap between two sheets and a zoom over it that starts at the
-  width that fits. Dragging a picture's corner on a zoomed sheet still moves it with the
-  cursor
+- A page view, `->page()`, off by default: the editor drawn as sheets the way Word lays a
+  document out - the PDF export's configured sheet unless the field names a format,
+  `->pageLandscape()`, `->pageMargins()`. A block that would run past the end of a page moves
+  to the next sheet, a heading goes with the block after it, a page break fills the rest of
+  its page, and the bar over the sheets says which page the caret is on and holds a zoom
+  that starts at the width that fits. Blocks are moved whole rather than split. Dragging a
+  picture's corner on a zoomed sheet still moves it with the cursor
 
 - Exports on the queue: a project defines an export once as a `DocumentExport` that carries
   data and builds the PDF or the Word file from it, and runs it now with `->download()` or
@@ -79,7 +91,21 @@ All notable changes to `filament-advanced-rich-editor` will be documented in thi
   picture that cannot be read leaves its description in brackets. A provider of a project's
   own joins in through `ProvidesFileContents`, which the Spatie provider implements
 
+### Changed
+
+- `fromMarkdown()` reads a Markdown footnote as one of the editor's footnotes. It used to keep
+  the note as a raised number, a rule and a loose numbered list, with CommonMark's anchors
+  taken off
+
 ### Fixed
+
+- A field with a feature switched off opened a stored document that used it as an empty
+  editor, and the first keystroke made the empty document what a save would store - a
+  glossary in a field without definition lists, say, which `fromMarkdown()` writes whenever
+  the Markdown has one. The field now loads the script for what its document holds, without
+  the button, for callouts, embeds, video and audio, file cards, link cards, locked parts,
+  task lists, definition lists, page breaks, footnotes and the font size, typeface,
+  highlight, language and named-style marks
 
 - A file card opened its file instead of saving it, and a link lost the referrer policy set
   in the dialog, once `symfony/html-sanitizer` 8.1.12 stopped counting `download` and

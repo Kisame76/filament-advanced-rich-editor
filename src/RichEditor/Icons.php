@@ -50,6 +50,10 @@ class Icons
             // Two halves of a sheet with a dashed cut between them: where one page ends and
             // the next begins, which is all the button does.
             'page_break' => 'arte-page-break',
+            // Lines of text, a short rule under them and a line under that, with a raised
+            // one at the end of the text: a note at the foot of a page and the mark that
+            // sends a reader there.
+            'footnote' => 'arte-footnote',
             'blockquote' => 'arte-message-square-quote',
             // The callouts. The dropdown's own trigger is the circled i - the sign for the
             // whole family, and the one a reader already reads as "something set apart" -

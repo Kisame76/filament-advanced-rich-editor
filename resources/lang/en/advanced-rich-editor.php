@@ -22,6 +22,7 @@ return [
             'taskList' => 'todo, checkbox, checklist',
             'descriptionList' => 'dl, glossary, definitions, terms, dictionary',
             'pageBreak' => 'pagebreak, new page, break, print, pdf',
+            'footnote' => 'fn, note, footnote, endnote, reference, citation',
             'blockquote' => 'quote, citation',
             'calloutNote' => 'note, info, infobox, callout, admonition',
             'calloutTip' => 'tip, hint, suggestion, callout',
@@ -180,6 +181,7 @@ return [
         'description_list' => 'Definition list',
 
         'page_break' => 'Page break',
+        'footnote' => 'Footnote',
 
         'callouts' => 'Callout',
         'language' => 'Language',
@@ -635,6 +637,12 @@ return [
             'failed' => 'Your Word file could not be created',
         ],
     ],
+    // The heading over the notes in the editor, and the link from a note back to its marker.
+    'footnotes' => [
+        'label' => 'Footnotes',
+        'back' => 'Back to the text',
+        'reference' => 'Footnote :number',
+    ],
     // The bar over a field shown as a sheet of paper.
     'page_view' => [
         'zoom' => 'Zoom',
@@ -642,6 +650,7 @@ return [
         'zoom_out' => 'Zoom out',
         'reset' => 'Actual size',
         'fit' => 'Fit width',
+        'page' => 'Page :page of :pages',
         'portrait' => 'Portrait',
         'landscape' => 'Landscape',
     ],

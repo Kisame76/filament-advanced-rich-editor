@@ -28,7 +28,8 @@
         $codeBlockSettings, $findSettings, $emojiSettings, $characterSettings,
         $pasteSettings, $dragHandleSettings, $autosaveSettings, $accessibilitySettings,
         $typographySettings, $characterCountSettings, $indentSettings, $shortcutSettings,
-        $lockedSettings, $documentUploadSettings, $pageBreakSettings, $pageViewSettings),
+        $lockedSettings, $documentUploadSettings, $pageBreakSettings, $footnoteSettings,
+        $pageViewSettings),
         resolved alongside them
       - x-filament::input.wrapper ->class([...]): added 'fi-arte' so every rule this
         package ships can be scoped to our editor and never leaks into a plain
@@ -146,6 +147,7 @@
     $lockedSettings = $getLockedRegionSettingsForJs();
     $documentUploadSettings = $getDocumentUploadSettingsForJs();
     $pageBreakSettings = $getPageBreakSettingsForJs();
+    $footnoteSettings = $getFootnoteSettingsForJs();
     $pageViewSettings = $getPageViewSettingsForJs();
     $pageViewStyles = $getPageViewStyles();
     // Filament v5.9. Each closure exists only where the installed release has the method.
@@ -369,6 +371,7 @@
                     @if ($lockedSettings) data-arte-locked="{{ json_encode($lockedSettings) }}" @endif
                     @if ($documentUploadSettings) data-arte-document-upload="{{ json_encode($documentUploadSettings) }}" @endif
                     @if ($pageBreakSettings) data-arte-page-break="{{ json_encode($pageBreakSettings) }}" @endif
+                    @if ($footnoteSettings) data-arte-footnotes="{{ json_encode($footnoteSettings) }}" @endif
                     @if ($pageViewSettings) data-arte-page="{{ json_encode($pageViewSettings) }}" @endif
                 >
                     @php ob_start(); @endphp

@@ -131,6 +131,7 @@ trait ShowsPages
                 'zoomOut' => (string) __("{$key}.zoom_out"),
                 'reset' => (string) __("{$key}.reset"),
                 'fit' => (string) __("{$key}.fit"),
+                'page' => (string) __("{$key}.page"),
                 'sheet' => $this->pageSheetLabel($page),
             ],
         ];

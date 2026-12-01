@@ -202,6 +202,11 @@ class FilamentAdvancedRichEditorServiceProvider extends PackageServiceProvider
                 Js::make('advanced-rich-editor/page-break', __DIR__.'/../resources/dist/js/page-break.js')
                     ->loadedOnRequest(),
 
+                // Footnotes: the marker, the list at the end, and what keeps them in step.
+                // Loaded only by fields that offer them.
+                Js::make('advanced-rich-editor/footnote', __DIR__.'/../resources/dist/js/footnote.js')
+                    ->loadedOnRequest(),
+
                 Js::make('advanced-rich-editor/code-block', __DIR__.'/../resources/dist/js/code-block.js')
                     ->loadedOnRequest(),
 

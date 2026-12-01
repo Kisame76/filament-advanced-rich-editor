@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Kisame76\FilamentAdvancedRichEditor\Docx;
 
+use BadMethodCallException;
 use DOMDocument;
 use DOMElement;
 use DOMNode;
 use DOMText;
 use DOMXPath;
 use Kisame76\FilamentAdvancedRichEditor\Pdf\PdfPage;
+use Kisame76\FilamentAdvancedRichEditor\RichEditor\FootnoteLinks;
 use PhpOffice\PhpWord\ComplexType\TblWidth;
 use PhpOffice\PhpWord\Element\AbstractContainer;
 use PhpOffice\PhpWord\Element\Cell;
@@ -75,6 +77,11 @@ final class DocxWriter
         'ul',
     ];
 
+    /**
+     * The text of a note: a size under the body's, as Word's own footnote text is.
+     */
+    private const NOTE_FONT = ['size' => 9];
+
     private const NAMED_COLOURS = [
         'black' => '000000', 'white' => 'FFFFFF', 'red' => 'FF0000', 'green' => '008000',
         'blue' => '0000FF', 'yellow' => 'FFFF00', 'orange' => 'FFA500', 'purple' => '800080',
@@ -93,6 +100,14 @@ final class DocxWriter
      * @var array<string, string>
      */
     private array $bookmarks = [];
+
+    /**
+     * Every note at the end of the document, by the id its marker's link points at - which is
+     * the rendered `id`, part prefix and all, so two articles' first notes stay apart.
+     *
+     * @var array<string, DOMElement>
+     */
+    private array $notes = [];
 
     /**
      * Whether the text written last ended in a space - or nothing has been written in this
@@ -136,6 +151,7 @@ final class DocxWriter
         $this->word = new PhpWord;
         $this->lists = 0;
         $this->bookmarks = [];
+        $this->notes = [];
 
         $this->word->setDefaultFontName(self::FONT);
         Settings::setDefaultFontSize(self::SIZE);
@@ -169,6 +185,7 @@ final class DocxWriter
         ]);
 
         $root = $this->parse($body);
+        $this->collectNotes($root);
         $this->collectBookmarks($root);
 
         $context = $this->context();
@@ -291,6 +308,33 @@ final class DocxWriter
     }
 
     /**
+     * The notes, out of the list they stand in at the end: Word sets each at the foot of the
+     * page its marker is on, where the marker is met - see `footnote()` - so the list itself
+     * is not written. The link back to the marker goes, with the space in front of it; Word
+     * numbers a note and its marker itself.
+     */
+    private function collectNotes(DOMElement $root): void
+    {
+        $xpath = new DOMXPath($root->ownerDocument ?? new DOMDocument);
+
+        foreach ($xpath->query('.//a[contains(concat(" ", normalize-space(@class), " "), " '.FootnoteLinks::CLASS_NAME.' ")]', $root) ?: [] as $back) {
+            $before = $back->previousSibling;
+
+            $back->parentNode?->removeChild($back);
+
+            if ($before instanceof DOMText) {
+                $before->data = (string) preg_replace('/[\s\x{A0}]+$/u', '', $before->data);
+            }
+        }
+
+        foreach ($xpath->query('.//ol[@data-type="footnotes"]/li[@data-type="footnote"][@id]', $root) ?: [] as $note) {
+            if ($note instanceof DOMElement) {
+                $this->notes[$note->getAttribute('id')] ??= $note;
+            }
+        }
+    }
+
+    /**
      * The children of an element, as paragraphs and tables: every run of inline content in
      * a paragraph of its own, every block as what it is.
      *
@@ -370,6 +414,11 @@ final class DocxWriter
 
         if (($id !== '') && isset($this->bookmarks[$id]) && (! $container instanceof Header) && (! $container instanceof Footer)) {
             $container->addBookmark($this->bookmarks[$id]);
+        }
+
+        // Written where their markers are, as Word's own footnotes.
+        if ($element->getAttribute('data-type') === 'footnotes') {
+            return;
         }
 
         if ($element->getAttribute('data-type') === 'pageBreak') {
@@ -1164,6 +1213,14 @@ final class DocxWriter
             return;
         }
 
+        // A `<span>` by now: the export raises the number for DomPDF inside its link - see
+        // `PdfMarkup::raiseFootnoteMarkers()`.
+        if ($node->getAttribute('data-type') === 'footnoteReference') {
+            $this->footnote($node, $run, $font);
+
+            return;
+        }
+
         // A file card: its name and size, linked to the file. The coloured tile with the
         // extension in it is drawing, not text.
         if (($tag === 'a') && ($node->getAttribute('data-type') === 'file')) {
@@ -1185,6 +1242,68 @@ final class DocxWriter
         foreach ($node->childNodes as $child) {
             $this->inline($child, $run, $context, $font, $href);
         }
+    }
+
+    /**
+     * A marker, as one of Word's footnotes: Word draws the number, keeps the count and sets
+     * the note at the foot of the page. A note's paragraphs become lines of it, since a
+     * footnote is one paragraph to PHPWord. Where Word allows no footnote - a header, a
+     * footer - or the note is not there, the number stays as raised text.
+     *
+     * @param  array<string, mixed>  $font
+     */
+    private function footnote(DOMElement $marker, AbstractContainer $run, array $font): void
+    {
+        $target = '';
+
+        foreach ($marker->getElementsByTagName('a') as $link) {
+            $target = ltrim($link->getAttribute('href'), '#');
+
+            break;
+        }
+
+        $note = $this->notes[$target] ?? null;
+        $footnote = null;
+
+        if ($note !== null) {
+            try {
+                $footnote = $run->addFootnote();
+            } catch (BadMethodCallException) {
+                $footnote = null;
+            }
+        }
+
+        if ($footnote === null) {
+            $run->addText(trim((string) $marker->textContent), [...$font, 'superScript' => true]);
+            $this->spaced = false;
+
+            return;
+        }
+
+        $first = true;
+        $context = [...$this->context(), 'font' => self::NOTE_FONT];
+
+        foreach ($note->childNodes as $child) {
+            if (($child instanceof DOMElement) && (strtolower($child->tagName) === 'p')) {
+                if (! $first) {
+                    $footnote->addTextBreak();
+                }
+
+                $first = false;
+                $this->spaced = true;
+
+                foreach ($child->childNodes as $inline) {
+                    $this->inline($inline, $footnote, $context, self::NOTE_FONT, null);
+                }
+
+                continue;
+            }
+
+            $this->inline($child, $footnote, $context, self::NOTE_FONT, null);
+        }
+
+        // The sentence goes on straight after the marker, space or none, as it was written.
+        $this->spaced = false;
     }
 
     /**
