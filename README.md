@@ -1,5 +1,5 @@
 <a href="https://github.com/Kisame76/filament-advanced-rich-editor" class="filament-hidden">
-    <img src="https://repository-images.githubusercontent.com/1339516505/9678a014-7c11-4125-a271-54a76d9499a0" alt="Filament Advanced Rich Editor" style="width: 100%; max-width: 100%;" class="filament-hidden">
+    <img src="https://repository-images.githubusercontent.com/1339516505/0b58a20b-c45a-41f1-9e25-d643b95a3f56" alt="Filament Advanced Rich Editor" style="width: 100%; max-width: 100%;" class="filament-hidden">
 </a>
 
 # Filament Advanced Rich Editor
