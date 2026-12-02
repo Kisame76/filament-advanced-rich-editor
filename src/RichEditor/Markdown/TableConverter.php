@@ -94,12 +94,24 @@ class TableConverter implements ConfigurationAwareInterface, ConverterInterface,
 
     /**
      * A cell on one line, with no pipe in it that could be read as the next one.
+     *
+     * Every pipe is escaped exactly once, whether or not the text converter escaped it first:
+     * `league/html-to-markdown` writes `\|` for one in text from 5.2 on and leaves it alone
+     * before that, and escaping the escaped one again gives `\\|` - a backslash, and a pipe
+     * that ends the cell. So the backslash in front of a pipe is taken as its escape when it
+     * is an odd one out, and kept when it belongs to a pair, which is a backslash the text
+     * really holds.
      */
     protected function cell(string $value): string
     {
         $line = trim((string) preg_replace('/\s*\n\s*/', ' ', $value));
+        $escape = $this->pipe();
 
-        return str_replace('|', $this->pipe(), $line);
+        return (string) preg_replace_callback(
+            '/(?<!\\\\)(\\\\*)\|/',
+            static fn (array $match): string => substr($match[1], 0, strlen($match[1]) - (strlen($match[1]) % 2)).$escape,
+            $line,
+        );
     }
 
     protected function pipe(): string

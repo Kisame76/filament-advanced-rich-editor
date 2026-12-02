@@ -121,6 +121,16 @@ it('writes a cell on one line and keeps a pipe in it from ending the cell', func
         ->toBe("| Note |\n|---|\n| 3 m \\| 4 m second line |");
 });
 
+it('reads a pipe and a backslash in a cell back as they were', function (): void {
+    // Whichever version of the converter escaped the text first: from 5.2 it writes `\|`
+    // itself, and escaping that again gave `\\|`, a backslash and a pipe that ends the cell.
+    $table = tiptapTable([['#Note'], ['3 m | 4 m'], ['C:\\dir\\|x']]);
+    $markdown = AdvancedRichContentRenderer::make($table)->toMarkdown();
+
+    expect(tableRows(AdvancedRichContentRenderer::make()->fromMarkdown($markdown)))
+        ->toBe([['tableHeader: Note'], ['tableCell: 3 m | 4 m'], ['tableCell: C:\\dir\\|x']]);
+});
+
 it('escapes a pipe the way the caller asks', function (): void {
     $table = tiptapTable([['#a | b']]);
 
