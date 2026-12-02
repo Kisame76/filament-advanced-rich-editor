@@ -31,7 +31,7 @@ class BlockContent
     /**
      * The node types that belong inside a paragraph, never beside one.
      */
-    public const INLINE = ['text', 'hardBreak', 'image', 'mention', 'file'];
+    public const INLINE = ['text', 'hardBreak', 'image', 'mention', 'file', 'footnoteReference'];
 
     /**
      * The node types that hold blocks and nothing else, by the block they have to open with:
@@ -50,6 +50,7 @@ class BlockContent
         'tableHeader' => null,
         'listItem' => 'paragraph',
         'taskItem' => 'paragraph',
+        'footnote' => 'paragraph',
     ];
 
     /**

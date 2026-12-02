@@ -21,6 +21,8 @@ return [
             'orderedList' => 'ol, numérotée, numérotation, ordonnée',
             'taskList' => 'todo, tâches, cases à cocher, checklist',
             'descriptionList' => 'dl, glossaire, définitions, termes, lexique',
+            'pageBreak' => 'saut de page, nouvelle page, saut, imprimer, pdf, page break',
+            'footnote' => 'note de bas de page, note, renvoi, référence, fn, footnote',
             'blockquote' => 'citation, guillemets',
             'calloutNote' => 'note, info, remarque, encadré, callout',
             'calloutTip' => 'astuce, conseil, suggestion, encadré, callout',
@@ -177,6 +179,10 @@ return [
         'task_list' => 'Liste de tâches',
 
         'description_list' => 'Liste de définitions',
+
+        'page_break' => 'Saut de page',
+        'footnote' => 'Note de bas de page',
+
         'callouts' => 'Encadré',
         'language' => 'Langue',
         'language_none' => 'Langue de la page',
@@ -611,5 +617,35 @@ return [
     ],
     'lightbox' => [
         'close' => 'Fermer',
+    ],
+    'pdf' => [
+        'table_of_contents' => 'Table des matières',
+        'export' => [
+            'ready' => 'Le PDF est prêt',
+            'download' => 'Télécharger',
+            'failed' => 'Le PDF n’a pas pu être créé',
+        ],
+    ],
+    'docx' => [
+        'export' => [
+            'ready' => 'Le fichier Word est prêt',
+            'failed' => 'Le fichier Word n’a pas pu être créé',
+        ],
+    ],
+    // The heading over the notes in the editor, and the link from a note back to its marker.
+    'footnotes' => [
+        'label' => 'Notes',
+        'back' => 'Retour au texte',
+        'reference' => 'Note :number',
+    ],
+    'page_view' => [
+        'zoom' => 'Zoom',
+        'zoom_in' => 'Zoom avant',
+        'zoom_out' => 'Zoom arrière',
+        'reset' => 'Taille réelle',
+        'fit' => 'Ajuster à la largeur',
+        'page' => 'Page :page sur :pages',
+        'portrait' => 'Portrait',
+        'landscape' => 'Paysage',
     ],
 ];

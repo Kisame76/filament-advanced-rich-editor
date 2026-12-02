@@ -21,6 +21,8 @@ return [
             'orderedList' => 'ol, numerada, numeración, ordenada',
             'taskList' => 'todo, tareas, casillas, checklist, pendientes',
             'descriptionList' => 'dl, glosario, definiciones, términos, diccionario',
+            'pageBreak' => 'salto de página, nueva página, salto, imprimir, pdf, page break',
+            'footnote' => 'nota al pie, nota, cita, referencia, fn, footnote',
             'blockquote' => 'cita, comillas',
             'calloutNote' => 'nota, info, observación, recuadro, callout',
             'calloutTip' => 'consejo, sugerencia, truco, recuadro, callout',
@@ -177,6 +179,10 @@ return [
         'task_list' => 'Lista de tareas',
 
         'description_list' => 'Lista de definiciones',
+
+        'page_break' => 'Salto de página',
+        'footnote' => 'Nota al pie',
+
         'callouts' => 'Recuadro',
         'language' => 'Idioma',
         'language_none' => 'Idioma de la página',
@@ -611,5 +617,35 @@ return [
     ],
     'lightbox' => [
         'close' => 'Cerrar',
+    ],
+    'pdf' => [
+        'table_of_contents' => 'Índice',
+        'export' => [
+            'ready' => 'Tu PDF está listo',
+            'download' => 'Descargar',
+            'failed' => 'No se pudo crear tu PDF',
+        ],
+    ],
+    'docx' => [
+        'export' => [
+            'ready' => 'Tu archivo de Word está listo',
+            'failed' => 'No se pudo crear tu archivo de Word',
+        ],
+    ],
+    // The heading over the notes in the editor, and the link from a note back to its marker.
+    'footnotes' => [
+        'label' => 'Notas al pie',
+        'back' => 'Volver al texto',
+        'reference' => 'Nota :number',
+    ],
+    'page_view' => [
+        'zoom' => 'Zoom',
+        'zoom_in' => 'Acercar',
+        'zoom_out' => 'Alejar',
+        'reset' => 'Tamaño real',
+        'fit' => 'Ajustar al ancho',
+        'page' => 'Página :page de :pages',
+        'portrait' => 'Vertical',
+        'landscape' => 'Horizontal',
     ],
 ];

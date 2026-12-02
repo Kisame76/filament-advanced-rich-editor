@@ -21,6 +21,8 @@ return [
             'orderedList' => 'ol, numbered',
             'taskList' => 'todo, checkbox, checklist',
             'descriptionList' => 'dl, glossary, definitions, terms, dictionary',
+            'pageBreak' => 'pagebreak, new page, break, print, pdf',
+            'footnote' => 'fn, note, footnote, endnote, reference, citation',
             'blockquote' => 'quote, citation',
             'calloutNote' => 'note, info, infobox, callout, admonition',
             'calloutTip' => 'tip, hint, suggestion, callout',
@@ -177,6 +179,10 @@ return [
         'task_list' => 'Task list',
 
         'description_list' => 'Definition list',
+
+        'page_break' => 'Page break',
+        'footnote' => 'Footnote',
+
         'callouts' => 'Callout',
         'language' => 'Language',
         'language_none' => 'Page language',
@@ -613,5 +619,39 @@ return [
     // The box a picture opens in on the page, when the renderer is asked for one.
     'lightbox' => [
         'close' => 'Close',
+    ],
+    // The heading over the list of parts in a combined PDF.
+    'pdf' => [
+        'table_of_contents' => 'Contents',
+        // The notification a queued export sends when it is done, or could not be.
+        'export' => [
+            'ready' => 'Your PDF is ready',
+            'download' => 'Download',
+            'failed' => 'Your PDF could not be created',
+        ],
+    ],
+    // The notification a queued Word export sends, as the PDF one does above.
+    'docx' => [
+        'export' => [
+            'ready' => 'Your Word file is ready',
+            'failed' => 'Your Word file could not be created',
+        ],
+    ],
+    // The heading over the notes in the editor, and the link from a note back to its marker.
+    'footnotes' => [
+        'label' => 'Footnotes',
+        'back' => 'Back to the text',
+        'reference' => 'Footnote :number',
+    ],
+    // The bar over a field shown as a sheet of paper.
+    'page_view' => [
+        'zoom' => 'Zoom',
+        'zoom_in' => 'Zoom in',
+        'zoom_out' => 'Zoom out',
+        'reset' => 'Actual size',
+        'fit' => 'Fit width',
+        'page' => 'Page :page of :pages',
+        'portrait' => 'Portrait',
+        'landscape' => 'Landscape',
     ],
 ];

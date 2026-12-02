@@ -32,7 +32,7 @@ class ImportedMarkup
         // either way. The XPath below reads the parsed DOM and cannot tell the two apart;
         // only this line could, and a fast path that decides what the slow path would have
         // found is not a fast path.
-        if (! str_contains($html, 'checkbox') && ! str_contains($html, 'footnote') && ! str_contains($html, '<dd') && ! str_contains($html, '<dt')) {
+        if (! str_contains($html, 'checkbox') && ! str_contains($html, 'footnote') && ! str_contains($html, '<dd') && ! str_contains($html, '<dt') && ! str_contains($html, '<thead')) {
             return $html;
         }
 
@@ -51,15 +51,16 @@ class ImportedMarkup
 
         $xpath = new DOMXPath($document);
 
-        $this->tickBoxes($xpath);
-        $this->clearFootnotePlumbing($xpath);
-        $this->unwrapDefinitionParagraphs($xpath);
-
         $root = $document->getElementById('arte-markdown-root');
 
         if (! $root instanceof DOMElement) {
             return $html;
         }
+
+        $this->tickBoxes($xpath);
+        $this->footnotes($xpath, $root);
+        $this->unwrapDefinitionParagraphs($xpath);
+        $this->dropEmptyHeaders($xpath);
 
         $rendered = '';
 
@@ -334,43 +335,230 @@ class ImportedMarkup
     }
 
     /**
-     * A footnote without the anchors that only make sense in a rendered page.
+     * A table's header row taken out again when there is nothing in it.
      *
-     * The extension writes a marker and a note and links them to each other by id. The ids
-     * are not attributes this schema keeps, so both links arrive pointing at nothing, and
-     * the return arrow is a glyph an author has to delete by hand. What a footnote *is*
-     * survives without either: a superscript marker in the text, a rule, and a numbered
-     * list of notes at the end - which is how a footnote is set in prose anyway.
+     * Markdown has no table without a header, so one that has none is written with an empty
+     * one - by `toMarkdown()`, and by most converters before it. Kept, it would come back as
+     * a blank row above the data, one more each time the document makes the trip. A header
+     * with anything in it stays, and so does one that is all the table has: a table is at
+     * least a row.
      */
-    protected function clearFootnotePlumbing(DOMXPath $xpath): void
+    protected function dropEmptyHeaders(DOMXPath $xpath): void
     {
-        foreach ($this->byClass($xpath, 'footnote-backref') as $backref) {
+        $headers = $xpath->query('//table/thead');
+
+        if ($headers === false) {
+            return;
+        }
+
+        foreach (iterator_to_array($headers) as $header) {
+            if (! $header instanceof DOMElement || ! $header->parentNode instanceof DOMElement) {
+                continue;
+            }
+
+            // Text, or an element that is not part of the grid - a picture, say.
+            $filled = $xpath->query('.//*[not(self::tr or self::th or self::td)]', $header);
+            $rows = $xpath->query('./tbody/tr | ./tr', $header->parentNode);
+
+            if (trim($header->textContent) !== '' || $filled === false || $filled->length > 0 || $rows === false || $rows->length === 0) {
+                continue;
+            }
+
+            $header->parentNode->removeChild($header);
+        }
+    }
+
+    /**
+     * CommonMark's footnotes, as the editor's: a marker that knows its note, and the notes as
+     * the list at the end.
+     *
+     * The extension writes a marker and a note and ties them together by ids the schema
+     * would not keep - `#fn:1`, `#fnref:1` - plus a rule and a `↩` per marker. Each marker
+     * becomes `footnoteReference` with an id taken from its label, and its note becomes an
+     * item of `footnotes` under the same id, in the order the markers stand in. What the
+     * extension draws around them - the rule, the arrows, the ids - goes, because the
+     * editor and the renderer draw their own.
+     *
+     * A note referred to twice is written twice. Markdown lets two markers share one note;
+     * the editor gives every marker a note of its own, as Word does, so the second marker
+     * gets a copy and the next number. A note can hold paragraphs; anything else in it - a
+     * list, a code block - is kept as a paragraph of its text.
+     */
+    protected function footnotes(DOMXPath $xpath, DOMElement $root): void
+    {
+        $document = $root->ownerDocument;
+
+        if (! $document instanceof DOMDocument) {
+            return;
+        }
+
+        $containers = [];
+        $notes = [];
+
+        foreach (iterator_to_array($xpath->query('//div[contains(concat(" ", normalize-space(@class), " "), " footnotes ")]') ?: []) as $container) {
+            if (! $container instanceof DOMElement) {
+                continue;
+            }
+
+            $containers[] = $container;
+
+            foreach (iterator_to_array($xpath->query('./ol/li', $container) ?: []) as $item) {
+                if (($item instanceof DOMElement) && str_starts_with($item->getAttribute('id'), 'fn:')) {
+                    $notes[substr($item->getAttribute('id'), 3)] ??= $item;
+                }
+            }
+        }
+
+        if ($notes === []) {
+            return;
+        }
+
+        $list = $document->createElement('ol');
+        $list->setAttribute('data-type', 'footnotes');
+
+        $taken = [];
+
+        foreach ($this->footnoteMarkers($xpath) as [$marker, $link]) {
+            $href = $link->getAttribute('href');
+            $note = str_starts_with($href, '#fn:') ? ($notes[substr($href, 4)] ?? null) : null;
+
+            if (($note === null) || ! $marker->parentNode instanceof DOMNode) {
+                continue;
+            }
+
+            // A marker inside a note is a footnote to a footnote, which a list at the end has
+            // no place for. Its number stays as raised text.
+            if ($this->isWithin($marker, $containers)) {
+                $marker->parentNode->replaceChild($document->createElement('sup', (string) $link->textContent), $marker);
+
+                continue;
+            }
+
+            $id = $this->footnoteId(substr($href, 4), $taken);
+            $number = $list->childNodes->length + 1;
+
+            $replacement = $document->createElement('sup', (string) $number);
+            $replacement->setAttribute('data-type', 'footnoteReference');
+            $replacement->setAttribute('data-id', $id);
+            $marker->parentNode->replaceChild($replacement, $marker);
+
+            $list->appendChild($this->footnoteItem($note, $id));
+        }
+
+        foreach ($containers as $container) {
+            $container->parentNode?->removeChild($container);
+        }
+
+        if ($list->hasChildNodes()) {
+            $root->appendChild($list);
+        }
+    }
+
+    /**
+     * Every marker CommonMark wrote, with the link inside it, in the order of the document.
+     *
+     * @return array<int, array{0: DOMElement, 1: DOMElement}>
+     */
+    protected function footnoteMarkers(DOMXPath $xpath): array
+    {
+        $markers = [];
+
+        foreach (iterator_to_array($xpath->query('//sup[a[contains(concat(" ", normalize-space(@class), " "), " footnote-ref ")]]') ?: []) as $marker) {
+            if (! $marker instanceof DOMElement) {
+                continue;
+            }
+
+            foreach ($this->byClass($xpath, 'footnote-ref', $marker) as $link) {
+                $markers[] = [$marker, $link];
+
+                break;
+            }
+        }
+
+        return $markers;
+    }
+
+    /**
+     * The label as an id: letters, digits, `-` and `_`, and a number behind it where the same
+     * label is used a second time.
+     *
+     * @param  array<string, true>  $taken
+     */
+    protected function footnoteId(string $label, array &$taken): string
+    {
+        $base = trim(substr((string) preg_replace('/[^A-Za-z0-9_-]+/', '-', $label), 0, 56), '-');
+        $base = ($base === '') ? 'note' : $base;
+
+        $id = $base;
+
+        for ($copy = 2; isset($taken[$id]); $copy++) {
+            $id = "{$base}-{$copy}";
+        }
+
+        $taken[$id] = true;
+
+        return $id;
+    }
+
+    /**
+     * A copy of CommonMark's note as the editor's item: its paragraphs, without the arrows
+     * back and the space in front of them.
+     */
+    protected function footnoteItem(DOMElement $note, string $id): DOMElement
+    {
+        $document = $note->ownerDocument;
+        assert($document instanceof DOMDocument);
+
+        $item = $document->createElement('li');
+        $item->setAttribute('data-type', 'footnote');
+        $item->setAttribute('data-id', $id);
+
+        $copy = $note->cloneNode(deep: true);
+        assert($copy instanceof DOMElement);
+
+        foreach ($this->byClass(new DOMXPath($document), 'footnote-backref', $copy) as $backref) {
             $before = $backref->previousSibling;
 
             $backref->parentNode?->removeChild($backref);
 
-            // The extension separates the note from its arrow with a non-breaking space,
-            // which is left dangling at the end of the sentence once the arrow is gone.
             if ($before instanceof DOMText) {
                 $before->data = (string) preg_replace('/[\s\x{A0}]+$/u', '', $before->data);
             }
         }
 
-        foreach ($this->byClass($xpath, 'footnote-ref') as $reference) {
-            $parent = $reference->parentNode;
+        foreach (iterator_to_array($copy->childNodes) as $child) {
+            if (($child instanceof DOMElement) && (strtolower($child->tagName) === 'p')) {
+                $item->appendChild($child);
 
-            if (! $parent instanceof DOMNode) {
                 continue;
             }
 
-            // Unwrapped rather than removed: the number inside it is the marker, and it is
-            // already sitting in the `<sup>` that makes it one.
-            while ($reference->firstChild instanceof DOMNode) {
-                $parent->insertBefore($reference->firstChild, $reference);
-            }
+            $text = trim(str_replace("\u{00A0}", ' ', (string) $child->textContent));
 
-            $parent->removeChild($reference);
+            if ($text !== '') {
+                $item->appendChild($document->createElement('p'))->appendChild($document->createTextNode($text));
+            }
         }
+
+        if (! $item->hasChildNodes()) {
+            $item->appendChild($document->createElement('p'));
+        }
+
+        return $item;
+    }
+
+    /**
+     * @param  array<int, DOMElement>  $containers
+     */
+    protected function isWithin(DOMNode $node, array $containers): bool
+    {
+        for ($parent = $node->parentNode; $parent instanceof DOMNode; $parent = $parent->parentNode) {
+            if (in_array($parent, $containers, strict: true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -378,9 +566,9 @@ class ImportedMarkup
      *
      * @return array<int, DOMElement>
      */
-    protected function byClass(DOMXPath $xpath, string $class): array
+    protected function byClass(DOMXPath $xpath, string $class, ?DOMNode $within = null): array
     {
-        $found = $xpath->query('//a[contains(concat(" ", normalize-space(@class), " "), " '.$class.' ")]');
+        $found = $xpath->query('.//a[contains(concat(" ", normalize-space(@class), " "), " '.$class.' ")]', $within ?? $xpath->document);
 
         return array_values(array_filter(
             iterator_to_array($found ?: []),

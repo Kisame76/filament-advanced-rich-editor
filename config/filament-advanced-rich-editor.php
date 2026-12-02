@@ -197,7 +197,7 @@ return [
     */
     'more' => [
         'subscript', 'superscript', 'code', 'codeBlock', 'blockquote', 'clearFormatting', 'horizontalRule',
-        'details',
+        'pageBreak', 'footnote', 'details',
         'emoji', 'characters',
         'lock',
     ],
@@ -539,7 +539,7 @@ return [
                 'blockquote', 'codeBlock', 'callouts',
             ],
             'insert' => [
-                'image', 'attachFiles', 'embed', 'linkPreview', 'video', 'audio', 'file', 'table', 'horizontalRule', 'details',
+                'image', 'attachFiles', 'embed', 'linkPreview', 'video', 'audio', 'file', 'table', 'horizontalRule', 'pageBreak', 'footnote', 'details',
                 'emoji', 'characters',
                 'dateTime', 'snippets', 'customBlocks', 'mergeTags',
             ],
@@ -578,9 +578,17 @@ return [
     | link in every stored document and fails where one is broken, which makes it something
     | to schedule. 'dialog' asks a typed address as the link dialog's field is left, and
     | warns where it does not answer; per field: `->linkCheck()`.
+    |
+    | 'sanitizer' lets `download` (a file card's) and `referrerpolicy` (the dialog's) through
+    | the application's HTML sanitiser on links, which Symfony stopped counting as safe in
+    | 8.1.12 - a referrer policy only where it withholds. It changes a configuration the whole
+    | application shares, hence a key: off, file cards open rather than save, and a link's
+    | policy is dropped.
     */
     'link' => [
         'attributes' => true,
+
+        'sanitizer' => true,
 
         /*
          * Link cards - the page's title, a line about it and the site it is on, read from the
@@ -1128,6 +1136,52 @@ return [
     | Per field: `->descriptionList()`.
     */
     'description_list' => false,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Page break
+    |--------------------------------------------------------------------------
+    | Where a printed page, or a PDF from `RichEditorPdf`, starts a new one. Stored as an
+    | empty block that asks for the break in its own style, so a browser printing the
+    | page breaks there too; on a screen it takes no room. The editor draws it as a
+    | dashed line with its name on it.
+    |
+    | Off, because most fields never reach paper. 'pageBreak' stays in 'more' and in
+    | the slash menu and resolves to nothing while this is off. A break already stored
+    | renders either way. Per field: `->pageBreak()`.
+    */
+    'page_break' => false,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Footnotes
+    |--------------------------------------------------------------------------
+    | A raised number in the text and the note it stands for, in a numbered list at the
+    | end of the document - stored that way, so the markup reads as footnotes on any
+    | page. The editor keeps the two in step: a new marker brings its note, a deleted one
+    | takes it away, and the numbers follow the order of the text. A PDF prints the notes
+    | at the end, a Word file as real footnotes at the foot of the page.
+    |
+    | Off, because most fields never need one. 'footnote' stays in 'more' and in the
+    | slash menu and resolves to nothing while this is off. Footnotes already stored
+    | render either way. Per field: `->footnotes()`.
+    */
+    'footnotes' => false,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Page view
+    |--------------------------------------------------------------------------
+    | Draws the editor as a sheet of paper rather than a column of text: the width of the
+    | page, its margins, a page break as the gap to the next sheet, and a zoom over it.
+    | What is stored does not change - it is still flowing text.
+    |
+    | false for none, true for the sheet the PDF export prints on (`pdf.page`,
+    | `pdf.orientation`, `pdf.margins`), or a format of its own: 'a4', 'a3', 'a5',
+    | 'letter', 'legal'. Per field: `->page()`, `->page('letter')`, `->pageLandscape()`,
+    | `->pageMargins(25, 20)`.
+    */
+    'page_view' => false,
 
     /*
     |--------------------------------------------------------------------------
@@ -1707,6 +1761,8 @@ return [
         'outdent' => 'arte-indent-decrease',
         'task_list' => 'arte-task-list',
         'description_list' => 'arte-description-list',
+        'page_break' => 'arte-page-break',
+        'footnote' => 'arte-footnote',
         'blockquote' => 'arte-message-square-quote',
 
         // The callouts: the circled i for the whole family, then what each kind is.
@@ -1929,5 +1985,77 @@ return [
         'conversion' => null,
         'disk' => null,
         'visibility' => 'public',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | PDF export
+    |--------------------------------------------------------------------------
+    | Defaults for `RichEditorPdf`, which prints stored content without an editor:
+    | `RichEditorPdf::make($article->content)->save('article.pdf')`.
+    |
+    |   'driver'       the engine. 'dompdf' is plain PHP and runs on any host, but reads
+    |                  CSS 2.1 and cannot lay out right-to-left scripts. 'gotenberg'
+    |                  and 'browsershot' print with Chromium: what the screen shows,
+    |                  for a service or a local Chromium. None of the three libraries is
+    |                  a dependency of this package - install the one you choose:
+    |                  `composer require dompdf/dompdf`, `spatie/browsershot`, or
+    |                  nothing at all for Gotenberg. A class name works too.
+    |   'page'         a4, a3, a5, letter or legal. Per export: `->page('letter')`, or
+    |                  `->size($width, $height)` in millimetres.
+    |   'orientation'  portrait or landscape.
+    |   'margins'      in millimetres, the way CSS reads them: one value, or top and
+    |                  sides, or all four clockwise from the top.
+    |   'images'       every picture is embedded before the engine sees it, read from the
+    |                  attachment's disk or provider, or from a public disk by its URL.
+    |                  'hosts' are further hosts whose pictures may be fetched over the
+    |                  network - none by default, since that is a request the server
+    |                  makes because a document says so. Per export: `->imageHosts()`.
+    |   'queue'        for `DocumentExport::queue()`, which writes a PDF or a Word file on
+    |                  a worker. It runs on the queue the application is configured with -
+    |                  `QUEUE_CONNECTION`, so redis, database, SQS or sync, as the
+    |                  environment says - unless 'connection' and 'queue' send exports
+    |                  elsewhere, such as a queue of their own with a longer timeout.
+    |                  'disk' is where the file is written, the default disk where null;
+    |                  'timeout' the seconds a worker may spend on one, the worker's own
+    |                  `--timeout` where null - keep it below the connection's
+    |                  `retry_after`, or a long export is started twice. 'link_lifetime'
+    |                  is how many minutes the link in the notification works, on a disk
+    |                  that signs its links.
+    */
+    'pdf' => [
+        'driver' => 'dompdf',
+        'page' => 'a4',
+        'orientation' => 'portrait',
+        'margins' => [20, 20, 20, 20],
+        'images' => [
+            'hosts' => [],
+            'max_bytes' => 10 * 1024 * 1024,
+            'timeout' => 10,
+        ],
+        'dompdf' => [
+            // Where DomPDF keeps the metrics it reads its fonts by, and converts a typeface
+            // named in a project's `@font-face`. A cache: inside `storage/framework/cache`,
+            // which an application's repository already ignores.
+            'font_directory' => storage_path('framework/cache/dompdf-fonts'),
+        ],
+        'gotenberg' => [
+            // e.g. 'http://gotenberg:3000'
+            'url' => null,
+            'timeout' => 60,
+        ],
+        'browsershot' => [
+            // Paths to the binaries, where they are not on the PATH Browsershot searches.
+            'node' => null,
+            'npm' => null,
+            'chrome' => null,
+        ],
+        'queue' => [
+            'connection' => null,
+            'queue' => null,
+            'disk' => null,
+            'timeout' => null,
+            'link_lifetime' => 60 * 24,
+        ],
     ],
 ];

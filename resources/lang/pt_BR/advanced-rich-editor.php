@@ -21,6 +21,8 @@ return [
             'orderedList' => 'ol, numerada, numeração, ordenada',
             'taskList' => 'todo, tarefas, checklist, caixa de seleção',
             'descriptionList' => 'dl, glossário, definições, termos, dicionário',
+            'pageBreak' => 'quebra de página, nova página, quebra, imprimir, pdf, page break',
+            'footnote' => 'nota de rodapé, nota, citação, referência, fn, footnote',
             'blockquote' => 'citação, aspas',
             'calloutNote' => 'nota, info, observação, destaque, callout',
             'calloutTip' => 'dica, sugestão, conselho, destaque, callout',
@@ -177,6 +179,10 @@ return [
         'task_list' => 'Lista de tarefas',
 
         'description_list' => 'Lista de definições',
+
+        'page_break' => 'Quebra de página',
+        'footnote' => 'Nota de rodapé',
+
         'callouts' => 'Caixa de destaque',
         'language' => 'Idioma',
         'language_none' => 'Idioma da página',
@@ -611,5 +617,35 @@ return [
     ],
     'lightbox' => [
         'close' => 'Fechar',
+    ],
+    'pdf' => [
+        'table_of_contents' => 'Sumário',
+        'export' => [
+            'ready' => 'Seu PDF está pronto',
+            'download' => 'Baixar',
+            'failed' => 'Não foi possível criar seu PDF',
+        ],
+    ],
+    'docx' => [
+        'export' => [
+            'ready' => 'Seu arquivo do Word está pronto',
+            'failed' => 'Não foi possível criar seu arquivo do Word',
+        ],
+    ],
+    // The heading over the notes in the editor, and the link from a note back to its marker.
+    'footnotes' => [
+        'label' => 'Notas de rodapé',
+        'back' => 'Voltar ao texto',
+        'reference' => 'Nota :number',
+    ],
+    'page_view' => [
+        'zoom' => 'Zoom',
+        'zoom_in' => 'Aumentar zoom',
+        'zoom_out' => 'Diminuir zoom',
+        'reset' => 'Tamanho real',
+        'fit' => 'Ajustar à largura',
+        'page' => 'Página :page de :pages',
+        'portrait' => 'Retrato',
+        'landscape' => 'Paisagem',
     ],
 ];

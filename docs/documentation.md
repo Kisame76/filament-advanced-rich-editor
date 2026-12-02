@@ -38,6 +38,7 @@ on top of it, checked against the current Filament v5 release:
 | **Mentions** | The `@` menu — the ids sit in the document, and reading them back out is yours to write | [A picture and a line of context](#mentions) under each name, so five people called the same thing are five different rows — and `Mentions::in($post->content)` for the `saved()` hook that has to send the mail |
 | **Editor chrome** | — | [Fullscreen](#fullscreen), [a toolbar for touch screens](#on-a-touch-screen), [a maximum height](#maximum-height), [a shortcut list](#help) with [keys a project can move](#keyboard-shortcuts), [emoji](#emoji), [special characters](#special-characters), [snippets](#snippets-and-templates) and [today's date](#date-and-time) in the application's language and Filament's display timezone |
 | **Rendering** | `toHtml()`, `toText()`, `toArray()` | + [heading anchors](#anchors), [a table of contents](#table-of-contents) from the same slug pass, [column widths that reach the page](#table-column-widths) and [Markdown](#markdown) with the checkboxes intact |
+| **Printing it** | — | [A PDF from stored content](#pdf-export), without an editor or a panel — `RichEditorPdf::forRecord($article, 'content')->download()` from an action, `->save()` from a job — on A3 to Legal, upright or turned, with a cover, a header, a footer and page numbers, and every picture embedded rather than fetched. DomPDF by default, or Chromium through Gotenberg or Browsershot when the paper has to match the screen |
 | **And the smaller half** | Mostly yours to write | The parts you reach for once rather than daily: [rebuilding the image bar button by button](#floating-toolbars), [normalising imported HTML through the field's own schema](#source-code), [the character and word counts as numbers](#character-count), [asking a stored document whether it is blank](#required-and-what-counts-as-empty), [an event when one is written](#being-told-a-document-was-saved), and [swapping any icon](#icons) or [translating any label](#translations). The [contents list](#contents) is the whole of it |
 
 Everything is off, on or replaceable per field, and the defaults live in one config file.
@@ -99,7 +100,8 @@ Everything is off, on or replaceable per field, and the defaults live in one con
 
 **[Rendering](#rendering)** — [Table column widths](#table-column-widths) ·
 [Anchors](#anchors) · [Table of contents](#table-of-contents) · [Mentions](#mentions) ·
-[Markdown](#markdown) · [Excerpts](#excerpts) · [Blade component](#blade-component) ·
+[Markdown](#markdown) · [Excerpts](#excerpts) · [PDF export](#pdf-export) ·
+[Blade component](#blade-component) ·
 [On a view page](#on-a-view-page) · [Ticking a box there](#ticking-a-box-on-the-view-page) · [In a table](#in-a-table) ·
 [Caching a render](#caching-a-render) · [Extending the renderer](#extending-the-renderer)
 
@@ -1120,7 +1122,156 @@ list round it without leaving empty parts behind.
 The saved markup carries `fi-arte-description-list` on the `<dl>`, for the same reason the task
 list carries its classes: the stylesheet sets the term in bold and indents the description, in
 the editor, in a text entry and on your own front end. Filament's prose has no rules for `dl`.
-A stored list renders whether or not the field that renders it has the feature switched on.
+A stored list renders whether or not the field that renders it has the feature switched on,
+and opens in a field that has it off - see [Switched off, still stored](#switched-off-still-stored).
+
+### Page breaks
+
+Where a printed page - or a PDF from [`RichEditorPdf`](#pdf-export) - starts a new one: Word's
+page break, TinyMCE's `pagebreak`. There is no keyboard shortcut for it; Ctrl+Enter is the
+editor's line break. **Off by default:** most fields never reach
+paper. Switched on, it sits beside the horizontal rule in the "More" dropdown and in the slash
+menu as `/page` or `/break`; the names are already in both lists and resolve to nothing while
+it is off.
+
+```php
+AdvancedRichEditor::make('content')->pageBreak();   // default: config('...page_break'), false
+```
+
+The editor draws it as a dashed line with "Page break" on it, in the language of whoever is
+looking. It is a block of its own: it can be selected, dragged and deleted like a picture, and
+inserting one splits the paragraph the caret stands in.
+
+What is stored is an empty element that asks for the break in its own style:
+
+```html
+<div class="fi-arte-page-break" data-type="pageBreak" style="break-after: page; page-break-after: always;"></div>
+```
+
+So it holds without this package's stylesheet - a browser printing your own front end breaks
+there, and so do DomPDF and Chromium. On a screen it takes no room. A break written by another
+editor - CKEditor's empty `div` with `page-break-after: always` - is read as one too, on paste
+and when stored HTML is loaded. Markdown has no pages, so `toMarkdown()` leaves it out.
+
+In a PDF two breaks in a row print a blank page between them, as a word processor would. A
+break with nothing after it is dropped, since it would only print an empty sheet - and in a
+[combined PDF](#pdf-export) each part starts on a page of its own anyway. A stored break
+renders whether or not the field that renders it has the feature switched on, and opens in a
+field that has it off - see [Switched off, still stored](#switched-off-still-stored).
+
+### Footnotes
+
+A raised number in the text and the note it stands for, in a numbered list at the end of the
+document - the footnote of a paper, a wiki page or a legal text. **Off by default:** most
+fields never need one. Switched on, it sits after the page break in the "More" dropdown and in
+the slash menu as `/footnote`, `/fn` or `/note`; the names are already in both lists and
+resolve to nothing while it is off.
+
+```php
+AdvancedRichEditor::make('content')->footnotes();   // default: config('...footnotes'), false
+```
+
+Inserting one puts the marker after the selection and the caret in a new, empty note at the
+end, the way Word does it. From there the editor keeps the two in step, whatever happens to
+the text:
+
+- the markers are numbered in the order they stand in, and the notes follow that order - move
+  a marker past another and both renumber;
+- deleting a marker takes its note with it, and undo brings both back;
+- a copied marker gets a note of its own, with a copy of the text; a cut and pasted one gets
+  its own text back;
+- the list is always the last thing in the document, and deleting it, or writing below it,
+  does not lose a note - it comes back, at the end, for as long as its marker is there.
+
+Clicking a marker takes the caret to its note, the arrow at the end of a note back to its
+marker, and hovering a marker shows the note's text. Backspace at the start of a note and
+Delete at its end stop there rather than merging two notes. A note holds paragraphs, with
+links and marks; a footnote inside a footnote is not a thing, so a marker pasted into a note
+is dropped. There is no keyboard shortcut: Word's Ctrl+Alt+F is find and replace here.
+
+What is stored is the footnote as any page would write it, so it reads as one without this
+package:
+
+```html
+<p>Paris<sup class="fi-arte-footnote-ref" data-type="footnoteReference" data-id="k3j9x2pq" id="fnref-k3j9x2pq"><a href="#fn-k3j9x2pq" role="doc-noteref">1</a></sup> is big.</p>
+<ol class="fi-arte-footnotes" data-type="footnotes">
+    <li class="fi-arte-footnote" data-type="footnote" data-id="k3j9x2pq" id="fn-k3j9x2pq"><p>The capital of France.</p></li>
+</ol>
+```
+
+The renderer adds the way back - `↩` after each note, linked to its marker - and counts the
+numbers again rather than trusting the stored ones, so a document assembled by hand cannot
+print two ones. `toText()` and `toExcerpt()` leave the markers out: as text a marker is a digit
+glued to the word before it. The notes' own text stays, for a search index.
+
+Elsewhere:
+
+- **Markdown** writes `[^1]` in the text and `[^1]: The note.` at the end, and reads it back
+  into the same footnotes - see [Markdown](#markdown).
+- **A PDF** prints the notes where the document keeps them, at its end - in a
+  [combined PDF](#pdf-export) at the end of each part, with each part's ids its own. Neither
+  DomPDF nor Chromium can float a note to the foot of its page.
+- **A Word file** has real footnotes - Word sets each at the foot of the page its marker is
+  on, and numbers them itself. See [Word export](#word-export).
+
+Stored footnotes render whether or not the field that renders them has the feature switched
+on, and open in a field that has it off - see
+[Switched off, still stored](#switched-off-still-stored). A published config file from before this feature needs `'footnote'` added to its `more`
+list and the slash menu's `insert` group, next to `'pageBreak'`, for the button and the slash
+entry to appear.
+
+### Page view
+
+The editor drawn as sheets of paper instead of a column of text, the way Word lays a document
+out: the width of the page, its margins, one sheet after another on a desk around them, with a
+strip of desk between two sheets wherever the text runs past the end of a page or a page break
+ends one. **Off by default.** What is stored does not change: it is still flowing text,
+which is what a web page needs, and the format belongs to the field, not to the document.
+
+```php
+AdvancedRichEditor::make('content')->page();                       // the sheet the PDF export prints on
+AdvancedRichEditor::make('content')->page('letter')->pageLandscape()->pageMargins(25, 20);
+```
+
+`page()` with nothing in it is the sheet `RichEditorPdf` prints on - `pdf.page`,
+`pdf.orientation` and `pdf.margins` in the config file - so the lines break in the editor
+where they break in the PDF. A format of its own is `a4`, `a3`, `a5`, `letter` or `legal`;
+`pageMargins()` reads millimetres the way CSS reads its shorthand. Project-wide:
+`page_view => true` or a format.
+
+A bar over the sheet names the format and the page the caret is on - "A4 · Portrait · Page 2 of
+5" - and holds the zoom: smaller, the size it is at (click
+for 100 %), larger, and fit to the width. It starts at the width that fits and never larger
+than the sheet itself, so a page view in a narrow form does not have to scroll sideways; a
+size somebody chooses is remembered in their browser for every field. The zoom is CSS `zoom`,
+so a smaller sheet takes less room rather than leaving its old size empty, and dragging a
+picture's corner on a zoomed sheet still moves it with the cursor - the package measures the
+drag back into the page's own pixels.
+
+The desk scrolls sideways only while the sheet is zoomed wider than it is: a box that scrolls
+clips whatever is positioned outside it, the toolbar over a picture among them. Under a
+`maxHeight()` the sheet is the window that scrolls, and does not insist on being a page tall.
+
+**How the text is cut into pages.** After every change the editor measures its blocks - a
+paragraph, a heading, a list, a table, a picture - and lays them out again on paper: a block
+that would run past the end of its page goes to the top of the next one, its own space above
+dropped there, as a word processor drops it. A heading goes over with the block after it rather
+than standing alone at the foot of a page. A page break fills the rest of its page. Nothing of
+this is stored - the gaps are drawn around the document, not written into it - and the last
+sheet is a whole page however little is on it.
+
+Two things set it apart from Word, and both are what keeps it cheap enough to run on every
+keystroke:
+
+- **Blocks are not split.** A paragraph that does not fit moves over whole, where Word would
+  carry its last lines across; a block taller than a page - a long list or table - stretches
+  its page rather than running on to the next.
+- **It is the editor's layout, not the PDF's.** The sheet, the margins and the line breaks are
+  the PDF's, so the pages come out close, but the engine sets its own fonts when it prints and
+  can break a line or two earlier or later. A page break is the way to be sure.
+
+Measured on a document of 340 blocks: the measuring takes one to three milliseconds a
+keystroke, once per frame however much is typed in it.
 
 ### Lists: markers, numbering and direction
 
@@ -5125,6 +5276,39 @@ Bank
 : The side of a river.
 ```
 
+**Tables stay tables.** Out of the box the converter has no spelling for one, so every cell
+came out as a paragraph of its own. A table is written as the pipe table GitHub-flavoured
+Markdown reads — which is what reading it back in understands — with three things done to
+fit the editor's tables into it:
+
+- **A table without a header row gets an empty one.** A Markdown table has to start with a
+  header, and promoting the first row of data would print it as a heading it never was.
+  Reading it back in drops the empty row again.
+- **Merged cells are taken apart.** Markdown cannot merge cells, and a merged cell written as
+  it stands is one cell short in its row, so everything to the right of it moves a column
+  left. The text stays where the merged cell started, and the places it reached over are
+  empty cells.
+- **A cell is one line.** Its paragraphs, line breaks and list items run on with a space
+  between them, and a `|` in its text is written `\|` — or what `table_pipe_escape` says,
+  the option the library's own table converter reads.
+
+```
+| Model | Length |
+|---|---|
+| SB 30 | 3 m |
+```
+
+**Footnotes keep their place.** A marker becomes `[^1]` where it stood and the notes are
+written at the very end, numbered in order, a second paragraph of a note indented under it:
+
+```
+Paris[^1] is big.
+
+[^1]: The capital of France.
+
+    More in the suburbs.
+```
+
 ```php
 AdvancedRichContentRenderer::make($article->content)
     ->toMarkdown(['header_style' => 'setext']);      // overrules the default
@@ -5148,7 +5332,9 @@ anybody wants it for.
 The parser is `Str::markdown()`, so **nothing has to be installed** — `league/commonmark`
 comes with the framework, unlike the converter the export needs. It is the
 GitHub-flavoured one, which brings tables, strikethrough, bare urls and `- [x]` along with
-it. Tables in particular need no permission from the toolbar.
+it. Tables in particular need no permission from the toolbar. A header row with nothing in
+it — what the export writes for a table without one — is dropped, so a table does not come
+back a blank row longer each time it makes the trip.
 
 Markdown says more than any rich text schema can hold, and each of those things arrives
 looking like content. Five decisions cover them, and the first four are not preferences:
@@ -5157,8 +5343,10 @@ looking like content. Five decisions cover them, and the first four are not pref
   link reference definition: the note's text disappears from the document and the marker
   before it becomes a link pointing at what used to be the note. Both halves are wrong and
   neither shows up as an error, because a link is perfectly valid markup. With it, a
-  footnote is something this schema *can* hold — a superscript marker, a rule, and a
-  numbered list of notes.
+  footnote arrives as one of the editor's [footnotes](#footnotes): a marker that knows its
+  note, and the note in the list at the end. Markdown lets two markers share a note; the
+  editor gives every marker its own, as Word does, so the second gets a copy and the next
+  number. A list or a code block inside a note is kept as a paragraph of its text.
 - **Definition lists are parsed** with CommonMark's description list extension, so the
   `Term` / `: Description` spelling the export writes comes back as a list rather than as a
   paragraph followed by a line starting with a colon. A loose list - a blank line between a
@@ -5167,9 +5355,9 @@ looking like content. Five decisions cover them, and the first four are not pref
   field with definition lists switched off - the default - shows its terms and descriptions as
   plain paragraphs when the document is opened in it. Switch them on where imported
   glossaries are edited.
-- **Its plumbing is not.** The extension links marker and note to each other by id, and ids
-  are not attributes this schema keeps — so the anchors would arrive pointing at nothing
-  and the `↩` would be a glyph to delete by hand. Both go; the marker stays.
+- **Its plumbing is not.** The extension links marker and note to each other by ids of its
+  own, puts a rule over the notes and a `↩` after each. All of that goes: the ids are taken
+  from the labels, and the editor and the renderer draw the rest themselves.
 - **Loose content is put back into a paragraph.** Raw HTML is part of Markdown, so
   `Ein <div>roh</div> Wort` converts to `<p>Ein <div>roh</div> Wort</p>` — and a `<div>`
   inside a `<p>` closes that paragraph while the markup is parsed, which leaves the words
@@ -5258,6 +5446,338 @@ use Kisame76\FilamentAdvancedRichEditor\RichEditor\Excerpt;
 
 Excerpt::from($text, 160);
 ```
+
+### PDF export
+
+Stored content as a PDF, without an editor, a form or a panel - from a controller, a job, a
+command or tinker:
+
+```php
+use Kisame76\FilamentAdvancedRichEditor\Pdf\RichEditorPdf;
+
+RichEditorPdf::forRecord($article, 'content')->save('exports/article.pdf', 's3');
+```
+
+Nothing is installed with the package to print with. Install the engine you choose; DomPDF is
+the default:
+
+```bash
+composer require "dompdf/dompdf:^3.1.6"
+```
+
+3.1.6 or later: every DomPDF release before it has known security advisories, among them
+reading local files through an SVG and getting round its `chroot`.
+
+**What goes in.** `forRecord()` reads one rich content attribute of a model along with
+everything the model registered for it - its plugins, its mentions, its merge tags, and the
+disk or provider its pictures are read from - which is also all a queued job needs: the record
+and the name of the column. Content that is not on a model, or a renderer your pages already
+configure, works too:
+
+```php
+RichEditorPdf::make($html);
+
+RichEditorPdf::fromRenderer(AdvancedRichContentRenderer::make($article->content)->anchorHeadings());
+
+RichEditorPdf::forRecord($article, 'content')
+    ->renderer(fn (AdvancedRichContentRenderer $renderer) => $renderer->highlightCode());
+```
+
+The markup comes from `toHtml()`, so a document prints with the same nodes, captions, column
+widths and mention labels it has on the page - out of the render cache where that renderer
+was told to keep one. The PDF itself is not cached.
+
+**The sheet.** A4 upright with 20 mm margins, unless the config file or the call says
+otherwise:
+
+```php
+RichEditorPdf::forRecord($article, 'content')
+    ->page('letter')            // a3, a4, a5, letter, legal
+    ->landscape()
+    ->margins(25, 20)           // millimetres, read like CSS: top and bottom, then the sides
+    ->title($article->title)    // shown in the reader's window, and the download's name
+    ->language('de')            // the application's locale where none is given
+    ->stylesheet('body { font-size: 11pt; }');
+
+RichEditorPdf::make($html)->size(100, 150);  // any sheet, in millimetres
+```
+
+**What comes out.**
+
+```php
+$pdf->toString();                  // the bytes
+$pdf->save('article.pdf');         // a path on this machine...
+$pdf->save('article.pdf', 's3');   // ...or a disk
+$pdf->download('article.pdf');     // a response, from a controller or a Filament action
+$pdf->inline();                    // the same, opened in the browser
+$pdf->toHtml();                    // the document the engine is handed
+```
+
+A Filament action returns the download as it is:
+
+```php
+use Filament\Actions\Action;
+
+Action::make('pdf')
+    ->action(fn (Article $record) => RichEditorPdf::forRecord($record, 'content')
+        ->title($record->title)
+        ->download());
+```
+
+**Cover, header and footer.** What turns text on paper into a document:
+
+```php
+RichEditorPdf::forRecord($article, 'content')
+    ->title($article->title)
+    ->cover()                                            // the title and the date, on a page of their own
+    ->header('<p>{title}<span style="float: right">{date}</span></p>')
+    ->pageNumbers('Page {page} of {pages}');            // the footer, centred
+```
+
+`header()`, `footer()` and `cover()` take a string, a view or anything `Htmlable`, and four
+words in it are filled in: `{page}`, `{pages}`, `{title}` and `{date}` - write them literally,
+in a Blade view as well. The title and the date are escaped; the rest is your markup.
+`cover()` with nothing prints the package's cover, the view
+`filament-advanced-rich-editor::pdf.cover`; `->date()` sets what `{date}` says, written the
+long way in the document's language, and is today where nothing sets it.
+
+```php
+->cover(view('pdf.cover', ['article' => $article]))
+->footer(view('pdf.footer'))
+->date($article->published_at)
+```
+
+The header and the footer stand in the margins, so the margins have to be deep enough to hold
+them - the 20 mm default holds a line of each. Neither is printed on the cover. Pages are
+counted from the first sheet, the cover included. Asking for `{pages}` makes DomPDF print
+twice - the number is only known once the document has been laid out, and CSS's own
+`counter(pages)` comes out as nought there - so leave it out of long documents that do not
+need it.
+
+With a Chromium driver Chromium prints the header and the footer itself, from templates: they
+read none of the document's stylesheets - only the package's small one for them and the
+`style` attributes in your markup - and Chromium may print them on the cover as well.
+
+**Several documents as one.** `combine()` takes parts, each a `RichEditorPdf`, and prints
+them as one document - each part on a page of its own, under its title, the page numbers
+running on across all of them:
+
+```php
+RichEditorPdf::combine($articles->map(
+    fn (Article $article) => RichEditorPdf::forRecord($article, 'content')->title($article->title),
+))
+    ->title('Collected articles')
+    ->cover()
+    ->tableOfContents()                                  // after the cover: each part's title and the page it starts on
+    ->pageNumbers('Page {page} of {pages}')
+    ->download();
+```
+
+The parts are put together as HTML and printed once, not printed one by one and merged: no
+PDF library on top, numbers that need no fixing afterwards, and a table of contents that knows
+where every part starts. A part brings what belongs to its content - the renderer, its title,
+its language, `baseUrl()`, `imageHosts()` and its stylesheets, each stylesheet printed once
+however many parts bring it. The sheet, the cover, the header, the footer, the title
+`{title}` stands for and the driver are the combined document's; the same calls on a part are
+not read.
+
+- `->append($part)` adds one part or several after the ones there are. Content of the
+  document's own - `make($preface)->append(...)` rather than `combine()` - comes first, as a
+  preface. A part cannot have parts of its own.
+- `->tableOfContents()` lists every part that has a title, linked to where it starts, on a
+  page of its own after the cover. The heading is "Contents" in the document's language; pass
+  a string for another. DomPDF writes the page numbers in from a first pass, which it shares
+  with `{pages}`; a Chromium driver prints the list without them. It lists parts only - the
+  headings of a single document are what `TableOfContents` is for, and asking a document
+  without parts for one throws.
+- `->partTitles(false)` leaves the titles out of the text, for content that starts with its
+  own heading. The table of contents still lists them.
+- Every part gets ids of its own: two articles each with a heading "Introduction" or a first
+  footnote would otherwise share an id, and a link in the second would land in the first. The
+  package prefixes them per part - `#introduction` in the second part becomes
+  `#part-2-introduction`, the link to it as well.
+
+**On the queue.** A collection of two hundred pages does not belong in a web request. Define
+the export once, as a class that carries data and builds the document from it, and run it
+either way:
+
+```php
+use Kisame76\FilamentAdvancedRichEditor\Export\DocumentExport;
+use Kisame76\FilamentAdvancedRichEditor\Export\RichEditorExport;
+use Kisame76\FilamentAdvancedRichEditor\Pdf\RichEditorPdf;
+
+class ArticlesExport extends DocumentExport
+{
+    public function __construct(public array $ids) {}
+
+    public function document(): RichEditorExport
+    {
+        return RichEditorPdf::combine(Article::findMany($this->ids)->map(
+            fn (Article $article) => RichEditorPdf::forRecord($article, 'content')->title($article->title),
+        ))->cover()->tableOfContents()->pageNumbers();
+    }
+}
+
+(new ArticlesExport($ids))->download('articles.pdf');                      // now, in the request
+(new ArticlesExport($ids))->queue('exports/articles.pdf', 's3', notify: auth()->user()); // on a worker
+```
+
+Why a class and not the `RichEditorPdf` itself: the renderer holds closures and objects -
+node processors, merge tags that are closures, mention providers - and none of that survives
+the queue. The export carries data instead, and builds the PDF on the worker. Models among
+its properties travel as their ids and are read afresh there, as a mailable's do.
+
+- **Which queue.** The one the application is configured with: `QUEUE_CONNECTION` - redis,
+  database, SQS or sync, whatever the environment says - and that connection's default queue.
+  Nothing is hardwired. `pdf.queue.connection` and `pdf.queue.queue` in the config send PDF
+  exports elsewhere, a queue of their own for long jobs, say; `queue()` returns Laravel's
+  pending dispatch, so `->onQueue()`, `->onConnection()` and `->delay()` work for one export.
+- **How long.** `pdf.queue.timeout` is the seconds a worker may spend on one export, the
+  worker's own `--timeout` where it is null. Keep it below the connection's `retry_after`,
+  or Laravel hands a long export to a second worker while the first is still printing.
+- **Where to.** The disk named in `queue()`, else `pdf.queue.disk`, else the application's
+  default disk.
+- **In which language.** The request's. A worker runs in the application's default locale; the
+  job takes the locale it was queued in along, so the export's dates, its table of contents
+  and the notification come out as they would have in the request.
+- **Telling somebody.** `notify:` takes a notifiable model - your `User` - and sends it a
+  Filament database notification when the file is written, with a download link, and another
+  when the export has failed for good. The panel needs `->databaseNotifications()` and the
+  `notifications` table - with `data` as a `json` column on PostgreSQL, not the `text` of
+  Laravel's stub. Filament queues the notification itself, on the application's default
+  queue, so a worker has to listen there as well, not only on a queue of the exports' own.
+  The link is a signed one where the disk signs its links (S3, or a
+  local disk with `serve`), valid for `pdf.queue.link_lifetime` minutes; a plain URL on a disk
+  with an address of its own, such as `public`; and none on any other. Override
+  `downloadUrl()` on the export to point at a route of your own instead.
+- **A Word file.** `document()` may build a `RichEditorDocx` as well - from a format the
+  export carries, say - and the worker writes that instead; queue it under a `.docx` path, and
+  the notification speaks of a Word file.
+- **Anything else.** The job dispatches `Export\Events\DocumentExported` with the export, the path
+  and the disk, for a mail with the file attached, a webhook or a cleanup.
+
+**What changes on paper.** The document is not changed - the export works on a copy of the
+markup - but a few things on a page mean nothing on a sheet, and each becomes the nearest
+thing paper has:
+
+| On the page | In the PDF |
+| --- | --- |
+| A YouTube, Vimeo or other embed | A link to the page the service shares, the timestamp kept |
+| A video or a recording | A link to the file under its name, with the video's still above it |
+| A task's checkbox | ☑ or ☐ in front of the item |
+| A collapsible section | Open, its summary as a bold first line |
+| A grid | A table, each column at its share of the width |
+| The `#` a heading links itself with | Gone; the heading keeps its id, so links to it still land |
+| A link relative to the site | Absolute, against `app.url` or `->baseUrl()` |
+| A picture that cannot be read | Its description in brackets; a decorative one leaves nothing |
+
+**Pictures.** The engine fetches nothing - a document is text somebody typed, and an engine
+that requests addresses can be pointed at the server's own network by an `<img>`. Every
+picture is embedded before the engine sees it, read in this order:
+
+1. by its attachment id, from the disk or provider that would have written its address -
+   private files included, without a signed URL that could expire before a queued export gets
+   to it. A provider of your own can join in by implementing
+   `RichEditor\Media\Contracts\ProvidesFileContents`; this package's Spatie provider does;
+2. by its address, where that is a file on one of the application's **public** disks;
+3. over the network, only from hosts you named, and without following redirects:
+
+```php
+RichEditorPdf::forRecord($article, 'content')->imageHosts(['images.example.com']);
+```
+
+PNG, JPEG, GIF, WebP, BMP and SVG are embedded, up to 10 MB each by default; the hosts, the
+limit and the timeout live under `pdf.images` in the config.
+
+**Engines.** Three ship, and a class implementing `Pdf\Contracts\PdfDriver` is a fourth - its
+`render(PdfDocument $document)` gets the document and the sheet, and returns the bytes; one
+that prints headers and footers from templates of its own, as Chromium does, also implements
+`Pdf\Contracts\TakesHeaderAndFooter` and receives them apart from the document:
+
+| Driver | Needs | Good for |
+| --- | --- | --- |
+| `dompdf` (default) | `composer require "dompdf/dompdf:^3.1.6"` | Any host - plain PHP, nothing to install on the server |
+| `gotenberg` | A [Gotenberg](https://gotenberg.dev) service, `pdf.gotenberg.url` | What the screen shows, without Chromium on the application server |
+| `browsershot` | `composer require spatie/browsershot`, Node and Chromium | What the screen shows, without a service to run |
+
+```php
+RichEditorPdf::make($html)->driver('gotenberg');
+RichEditorPdf::make($html)->driver(new BrowsershotDriver(fn (Browsershot $browsershot) => $browsershot->noSandbox()));
+RichEditorPdf::make($html)->driver(new DomPdfDriver(['dpi' => 150]));
+```
+
+The same document goes to all three: the package prints with a stylesheet of its own written
+in CSS 2.1, because DomPDF reads nothing newer - no flex boxes, no custom properties, no
+logical sides. The inline styles the renderer writes are reduced the same way on the way out.
+A project's CSS goes in with `->stylesheet()` and comes after the package's, so it wins; the
+document around the content is the view `filament-advanced-rich-editor::pdf.document`, which
+can be published.
+
+Two limits of DomPDF are worth knowing before choosing it:
+
+- **Right-to-left scripts.** DomPDF sets glyphs one after another from the left, without
+  shaping: Arabic or Hebrew comes out in the wrong order with its letters unjoined. Either
+  Chromium driver prints it correctly.
+- **Typefaces.** It ships DejaVu, which covers far more than Latin-1, and uses it by
+  default. A face of your own goes in with `@font-face` through `->stylesheet()`; DomPDF
+  converts it once and keeps it with its font cache under `storage/framework/cache/dompdf-fonts`.
+
+Page breaks of your own and several documents in one PDF are not part of the export yet.
+
+### Word export
+
+The same document as a Word file, configured exactly as the PDF is:
+
+```php
+use Kisame76\FilamentAdvancedRichEditor\Docx\RichEditorDocx;
+
+RichEditorDocx::forRecord($article, 'content')
+    ->title($article->title)
+    ->header('<p>{title}<span style="float: right">{date}</span></p>')
+    ->pageNumbers('Page {page} of {pages}')
+    ->download();                                       // or ->save($path, $disk), ->toString()
+```
+
+`RichEditorDocx` and `RichEditorPdf` share everything that is not the output - both extend
+`Export\RichEditorExport`: the sheet and its margins, the title and the language, the cover,
+the header and the footer with `{page}`, `{pages}`, `{title}` and `{date}`, page breaks, and a
+combined document with `combine()`, its parts' titles as Word headings and `tableOfContents()`
+as Word's own table of contents, which Word fills in as the file opens. `stylesheet()` is a
+PDF's only.
+
+**Install it where you need it.** PHPWord is not a dependency of this package - a field that
+never exports to Word should not make its project carry a word processor's file format:
+
+```bash
+composer require phpoffice/phpword
+```
+
+Asked for a Word file without it, `RichEditorDocx` throws a `MissingDocxLibrary` that names
+the line to run. A long Word export goes on the queue the way a PDF does: a `DocumentExport`
+whose `document()` builds a `RichEditorDocx` - see [On the queue](#pdf-export).
+
+**How it is written.** From the same markup the PDF is printed from - every picture already
+embedded, embeds and players already links, task boxes already ☑ and ☐ - walked element by
+element into PHPWord, not through PHPWord's own HTML reader, which drops callouts, task
+lists, definition lists, file cards and column widths:
+
+| In the editor | In the Word file |
+| --- | --- |
+| Headings | Word headings 1-6, in the navigation pane; in a combined document one level under their part's title |
+| Bold, italic, underline, strike, sub- and superscript, code, highlight, colour, size, typeface | The same run formatting; a CSS font stack becomes one face Word can look up - Consolas for a monospaced one |
+| Alignment, line height, indent, right-to-left | Paragraph formatting |
+| Bulleted, numbered and lettered lists, nested | Word numbering, each list numbered on its own from the number it was given |
+| Task lists | Their boxes, ☑ and ☐, without a bullet in front |
+| Tables | Tables with the column widths, merged cells, shaded header cells and the header row repeated on every page |
+| Callouts, quotations, code | A box of one cell: the callout's tint and bar, a bar beside the quotation, monospaced code with every space kept |
+| Pictures | Embedded from the bytes the export already read - PNG, JPEG and GIF as they are, WebP and BMP as PNG; an SVG leaves its description in brackets |
+| Links, file cards, link cards | Hyperlinks; a link to a heading in the document is a link to a bookmark on it |
+| Footnotes | Word's own footnotes at the foot of the page, numbered by Word; the list at the end is not written |
+| Page breaks, horizontal rules, definition lists, details | A page break, a line, a bold term over its indented description, the summary in bold over the content |
+
+The text is escaped on the way into the file - PHPWord writes it as it is unless told
+otherwise, and the document is text somebody typed - and PHPWord's global settings are put
+back the way they were found once the file is written.
 
 ### Blade component
 
@@ -5623,7 +6143,34 @@ $this->app->extend(
 a video embed keep its `<iframe>` — still applies afterwards. Do it while booting: the config
 is resolved once, and an `extend()` after that reaches nothing.
 
+The package widens it twice, and both can be switched off where a project would rather not
+share the change. `embed.sanitizer` lets an embed keep its `<iframe>`, narrowed to the hosts
+the embed services frame from. `link.sanitizer` lets two attributes back onto links that
+Symfony's sanitiser stopped counting as safe in 8.1.12: `download`, which makes a file card
+save its file rather than open it, and `referrerpolicy` from the link dialog — only the
+policies that withhold the address of the page. `unsafe-url` and `no-referrer-when-downgrade`
+send it whole to the site a link leads to; they are dropped, and the dialog no longer offers
+them.
+
 ## Configuration
+
+### Switched off, still stored
+
+Switching a feature off takes its button away, never what was already written with it. The
+renderer reads every node and mark this package has whatever a field offers; the browser
+knows only what the field loaded - and handed one node it cannot read, the editor does not
+drop that node, it drops the document and opens empty. So a field loads the script for what
+its stored document holds, without the button: a field with definition lists off opens an
+imported glossary as one, editable, and offers no way to start another.
+
+It covers callouts, embeds, video and audio, file cards, link cards, locked parts, task
+lists, definition lists, page breaks, footnotes, and the font size, typeface, highlight,
+language and named-style marks. A field whose document holds none of them loads nothing more.
+
+What it cannot cover is a document that arrives after the editor was built: an action that
+sets the field's state to markup with, say, a footnote in it, on a field with footnotes off,
+reaches an editor that never loaded the script. Switch the feature on for a field such
+content is put into - `fromMarkdown()` writes task lists, definition lists and footnotes.
 
 ### What ships on
 
@@ -5635,6 +6182,9 @@ the whole project; the method sets it for one field and wins.
 | Accessibility check | `accessibility.enabled` | `->accessibility()` |
 | Source view | `source_code` | `->sourceCode()` |
 | Definition lists | `description_list` | `->descriptionList()` |
+| Page breaks | `page_break` | `->pageBreak()` |
+| Footnotes | `footnotes` | `->footnotes()` |
+| Page view | `page_view` | `->page()` |
 | Marking styled text in the editor | `style_preview` | `->stylePreview()` |
 | `null` in the column for an empty document | `null_when_empty` | `->nullWhenEmpty()` |
 | Named styles (the list ships empty, so the dropdown is absent) | `styles` | `->styles([...])` |

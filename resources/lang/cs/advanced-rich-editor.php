@@ -21,6 +21,8 @@ return [
             'orderedList' => 'ol, číslovaný, číslování, čísla',
             'taskList' => 'todo, úkoly, checklist, zaškrtávání',
             'descriptionList' => 'dl, glosář, definice, pojmy, slovník',
+            'pageBreak' => 'zalomení stránky, nová stránka, tisk, pdf, page break',
+            'footnote' => 'poznámka pod čarou, poznámka, citace, fn, footnote',
             'blockquote' => 'citace, citát',
             'calloutNote' => 'poznámka, info, infobox, box, callout',
             'calloutTip' => 'tip, rada, doporučení, box, callout',
@@ -177,6 +179,10 @@ return [
         'task_list' => 'Seznam úkolů',
 
         'description_list' => 'Seznam definic',
+
+        'page_break' => 'Konec stránky',
+        'footnote' => 'Poznámka pod čarou',
+
         'callouts' => 'Infobox',
         'language' => 'Jazyk',
         'language_none' => 'Jazyk stránky',
@@ -611,5 +617,35 @@ return [
     ],
     'lightbox' => [
         'close' => 'Zavřít',
+    ],
+    'pdf' => [
+        'table_of_contents' => 'Obsah',
+        'export' => [
+            'ready' => 'PDF je připraveno',
+            'download' => 'Stáhnout',
+            'failed' => 'PDF se nepodařilo vytvořit',
+        ],
+    ],
+    'docx' => [
+        'export' => [
+            'ready' => 'Soubor Word je připraven',
+            'failed' => 'Soubor Word se nepodařilo vytvořit',
+        ],
+    ],
+    // The heading over the notes in the editor, and the link from a note back to its marker.
+    'footnotes' => [
+        'label' => 'Poznámky pod čarou',
+        'back' => 'Zpět k textu',
+        'reference' => 'Poznámka :number',
+    ],
+    'page_view' => [
+        'zoom' => 'Lupa',
+        'zoom_in' => 'Přiblížit',
+        'zoom_out' => 'Oddálit',
+        'reset' => 'Skutečná velikost',
+        'fit' => 'Přizpůsobit šířce',
+        'page' => 'Strana :page z :pages',
+        'portrait' => 'Na výšku',
+        'landscape' => 'Na šířku',
     ],
 ];

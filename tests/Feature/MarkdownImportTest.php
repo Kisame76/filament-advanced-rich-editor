@@ -143,21 +143,23 @@ it('keeps a footnote instead of reading it as a link', function (): void {
     $html = importedHtml("Text[^1] und mehr.\n\n[^1]: Die Fußnote.");
 
     expect($html)->toContain('Die Fußnote.')
-        ->and($html)->toContain('<sup>')
+        ->and($html)->toContain('<sup class="fi-arte-footnote-ref"')
         ->and($html)->not->toContain('href="Fu');
 });
 
-it('leaves none of the footnote plumbing behind', function (): void {
-    // A footnote renders as a pair of anchors between a marker and a note, and the ids they
-    // point at do not survive the schema - so kept, they are dead links and a stray glyph
-    // that an author has to delete by hand. What a footnote *is* survives without them: a
-    // superscript marker, a rule, and a numbered list of notes.
-    $html = importedHtml("Text[^1].\n\n[^1]: Die Fußnote.");
+it('reads a footnote as the editor\'s own, and leaves none of CommonMark\'s plumbing behind', function (): void {
+    // CommonMark ties a marker to its note by ids the schema would not keep, puts a rule over
+    // the notes and an arrow back after each. The editor draws all of that itself, so the
+    // stored document holds a marker that knows its note and the note - nothing else.
+    $document = importMarkdown("Text[^1].\n\n[^1]: Die Fußnote.");
+    $stored = json_encode($document);
 
-    expect($html)->not->toContain('#fn:1')
-        ->and($html)->not->toContain('#fnref:1')
-        ->and($html)->not->toContain('↩')
-        ->and($html)->toContain('<hr', '<ol');
+    expect(topLevelTypes($document))->toBe(['paragraph', 'footnotes'])
+        ->and($document['content'][0]['content'][1])->toBe(['type' => 'footnoteReference', 'attrs' => ['id' => '1', 'number' => 1]])
+        ->and($stored)->not->toContain('fn:1')
+        ->and($stored)->not->toContain('footnote-backref')
+        ->and($stored)->not->toContain('↩')
+        ->and($stored)->not->toContain('horizontalRule');
 });
 
 it('refuses a url that only a script could mean', function (): void {
@@ -190,6 +192,21 @@ it('reads what github-flavoured markdown adds on top', function (): void {
     expect(importedHtml("| a | b |\n|---|---|\n| 1 | 2 |"))->toContain('<table', '<td')
         ->and(importedHtml('~~weg~~'))->toContain('<s>')
         ->and(importedHtml('https://example.test'))->toContain('href="https://example.test"');
+});
+
+it('drops the empty header row a table without one is written with', function (): void {
+    // Markdown has no table without a header, so a table that has none - `toMarkdown()`'s,
+    // and every other converter's - is written with an empty one. Kept, it would come back
+    // as a blank row above the data.
+    $html = importedHtml("|  |  |\n|---|---|\n| a | b |\n| c | d |");
+
+    expect($html)->not->toContain('<th')
+        ->and(substr_count($html, '<tr'))->toBe(2);
+});
+
+it('keeps a header row that has anything in it', function (): void {
+    expect(importedHtml("| a |  |\n|---|---|\n| 1 | 2 |"))->toContain('<th')
+        ->and(importedHtml("|  |  |\n|---|---|"))->toContain('<th');
 });
 
 it('has nothing to read in an empty string', function (): void {

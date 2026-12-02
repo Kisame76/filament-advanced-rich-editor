@@ -21,6 +21,8 @@ return [
             'orderedList' => 'ol, nummerert, nummerering, tall',
             'taskList' => 'todo, oppgaver, sjekkliste, gjøremål, avkrysning',
             'descriptionList' => 'dl, ordliste, definisjoner, begreper, leksikon',
+            'pageBreak' => 'sideskift, ny side, skift, skriv ut, pdf, page break',
+            'footnote' => 'fotnote, note, sluttnote, kilde, fn, footnote',
             'blockquote' => 'sitat',
             'calloutNote' => 'merknad, notat, info, infoboks, boks, callout',
             'calloutTip' => 'tips, råd, forslag, boks, callout',
@@ -177,6 +179,10 @@ return [
         'task_list' => 'Oppgaveliste',
 
         'description_list' => 'Definisjonsliste',
+
+        'page_break' => 'Sideskift',
+        'footnote' => 'Fotnote',
+
         'callouts' => 'Infoboks',
         'language' => 'Språk',
         'language_none' => 'Sidens språk',
@@ -610,5 +616,35 @@ return [
     ],
     'lightbox' => [
         'close' => 'Lukk',
+    ],
+    'pdf' => [
+        'table_of_contents' => 'Innhold',
+        'export' => [
+            'ready' => 'PDF-en er klar',
+            'download' => 'Last ned',
+            'failed' => 'PDF-en kunne ikke lages',
+        ],
+    ],
+    'docx' => [
+        'export' => [
+            'ready' => 'Word-filen er klar',
+            'failed' => 'Word-filen kunne ikke lages',
+        ],
+    ],
+    // The heading over the notes in the editor, and the link from a note back to its marker.
+    'footnotes' => [
+        'label' => 'Fotnoter',
+        'back' => 'Tilbake til teksten',
+        'reference' => 'Fotnote :number',
+    ],
+    'page_view' => [
+        'zoom' => 'Zoom',
+        'zoom_in' => 'Zoom inn',
+        'zoom_out' => 'Zoom ut',
+        'reset' => 'Faktisk størrelse',
+        'fit' => 'Tilpass bredden',
+        'page' => 'Side :page av :pages',
+        'portrait' => 'Stående',
+        'landscape' => 'Liggende',
     ],
 ];

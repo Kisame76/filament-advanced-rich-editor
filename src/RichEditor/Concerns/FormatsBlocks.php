@@ -56,6 +56,10 @@ trait FormatsBlocks
 
     protected bool|Closure|null $hasDescriptionList = null;
 
+    protected bool|Closure|null $hasPageBreak = null;
+
+    protected bool|Closure|null $hasFootnotes = null;
+
     protected bool|Closure|null $hasCallouts = null;
 
     protected bool|Closure|null $hasListProperties = null;
@@ -187,7 +191,10 @@ trait FormatsBlocks
     }
 
     /**
-     * @param  array<int, int> | Closure  $levels
+     * Numeric strings are taken too, and the keys are thrown away: a published config file
+     * is plain data and may well hold `'2'`, or gaps where a level was deleted.
+     *
+     * @param  array<int|string, int|string> | Closure  $levels
      */
     public function headingLevels(array|Closure $levels): static
     {
@@ -423,9 +430,9 @@ trait FormatsBlocks
      *
      * Off unless asked for: most fields never hold a glossary, and a fourth list type in
      * every lists dropdown - and one more script on every page with an editor - is a cost
-     * nobody should pay for a feature they do not use. Off takes the button and the nodes
-     * away from the field; a list already stored still renders, because the renderer
-     * declares its nodes whatever the field says.
+     * nobody should pay for a feature they do not use. Off takes the button away; a list
+     * already stored still renders, because the renderer declares its nodes whatever the
+     * field says, and still opens in the field - see `getStoredContentScripts()`.
      */
     public function descriptionList(bool|Closure $condition = true): static
     {
@@ -437,6 +444,78 @@ trait FormatsBlocks
     public function hasDescriptionList(): bool
     {
         return (bool) ($this->evaluate($this->hasDescriptionList) ?? config('filament-advanced-rich-editor.description_list') ?? false);
+    }
+
+    /**
+     * The page break - where a printed document, or a PDF, starts a new page.
+     *
+     * Off unless asked for, for the reason the definition list is: most fields never reach
+     * paper. Off takes the button away; a break already stored still renders, because the
+     * renderer declares its node whatever the field says, and still opens in the field.
+     */
+    public function pageBreak(bool|Closure $condition = true): static
+    {
+        $this->hasPageBreak = $condition;
+
+        return $this;
+    }
+
+    public function hasPageBreak(): bool
+    {
+        return (bool) ($this->evaluate($this->hasPageBreak) ?? config('filament-advanced-rich-editor.page_break') ?? false);
+    }
+
+    /**
+     * What `page-break.js` reads off the editor: the name on the line it draws, in the
+     * language of whoever looks at it.
+     *
+     * @return array{label: string}|null
+     */
+    public function getPageBreakSettingsForJs(): ?array
+    {
+        return $this->hasPageBreak()
+            ? ['label' => (string) __('filament-advanced-rich-editor::advanced-rich-editor.tools.page_break')]
+            : null;
+    }
+
+    /**
+     * Footnotes - a raised number in the text, and the note it stands for in a list at the
+     * end of the document.
+     *
+     * Off unless asked for, for the reason the page break is: most fields hold text that
+     * never needs one, and the script that keeps markers and notes in step is one more on
+     * every page with an editor. Off takes the button away; footnotes already stored still
+     * render, because the renderer declares the nodes whatever the field says, and still
+     * open in the field.
+     */
+    public function footnotes(bool|Closure $condition = true): static
+    {
+        $this->hasFootnotes = $condition;
+
+        return $this;
+    }
+
+    public function hasFootnotes(): bool
+    {
+        return (bool) ($this->evaluate($this->hasFootnotes) ?? config('filament-advanced-rich-editor.footnotes') ?? false);
+    }
+
+    /**
+     * What `footnote.js` reads off the editor: the heading over the notes, the name of the way
+     * back to the text, and how a marker introduces itself - in the language of whoever looks
+     * at them.
+     *
+     * @return array{label: string, back: string, reference: string}|null
+     */
+    public function getFootnoteSettingsForJs(): ?array
+    {
+        return $this->hasFootnotes()
+            ? [
+                'label' => (string) __('filament-advanced-rich-editor::advanced-rich-editor.footnotes.label'),
+                'back' => (string) __('filament-advanced-rich-editor::advanced-rich-editor.footnotes.back'),
+                'reference' => (string) __('filament-advanced-rich-editor::advanced-rich-editor.footnotes.reference'),
+            ]
+            : null;
     }
 
     public function callouts(bool|Closure $condition = true): static

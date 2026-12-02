@@ -21,6 +21,8 @@ return [
             'orderedList' => 'ol, genummerd, nummering, nummers',
             'taskList' => 'todo, taken, takenlijst, checklist, afvinken',
             'descriptionList' => 'dl, woordenlijst, definities, begrippen, glossarium',
+            'pageBreak' => 'pagina-einde, nieuwe pagina, einde, afdrukken, pdf, page break',
+            'footnote' => 'voetnoot, noot, eindnoot, bron, fn, footnote',
             'blockquote' => 'citaat, quote',
             'calloutNote' => 'notitie, info, opmerking, kader, callout',
             'calloutTip' => 'tip, hint, suggestie, kader, callout',
@@ -177,6 +179,10 @@ return [
         'task_list' => 'Takenlijst',
 
         'description_list' => 'Definitielijst',
+
+        'page_break' => 'Pagina-einde',
+        'footnote' => 'Voetnoot',
+
         'callouts' => 'Kader',
         'language' => 'Taal',
         'language_none' => 'Taal van de pagina',
@@ -611,5 +617,35 @@ return [
     ],
     'lightbox' => [
         'close' => 'Sluiten',
+    ],
+    'pdf' => [
+        'table_of_contents' => 'Inhoud',
+        'export' => [
+            'ready' => 'Je pdf is klaar',
+            'download' => 'Downloaden',
+            'failed' => 'Je pdf kon niet worden gemaakt',
+        ],
+    ],
+    'docx' => [
+        'export' => [
+            'ready' => 'Je Word-bestand is klaar',
+            'failed' => 'Je Word-bestand kon niet worden gemaakt',
+        ],
+    ],
+    // The heading over the notes in the editor, and the link from a note back to its marker.
+    'footnotes' => [
+        'label' => 'Voetnoten',
+        'back' => 'Terug naar de tekst',
+        'reference' => 'Voetnoot :number',
+    ],
+    'page_view' => [
+        'zoom' => 'Zoom',
+        'zoom_in' => 'Inzoomen',
+        'zoom_out' => 'Uitzoomen',
+        'reset' => 'Ware grootte',
+        'fit' => 'Aanpassen aan breedte',
+        'page' => 'Pagina :page van :pages',
+        'portrait' => 'Staand',
+        'landscape' => 'Liggend',
     ],
 ];

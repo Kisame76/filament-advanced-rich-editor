@@ -21,6 +21,8 @@ return [
             'orderedList' => 'ol, numerowana, numeracja, numery',
             'taskList' => 'todo, zadania, zadanie, checklista, checkbox',
             'descriptionList' => 'dl, słowniczek, slowniczek, definicje, pojęcia, glosariusz',
+            'pageBreak' => 'podział strony, nowa strona, podział, drukuj, pdf, page break',
+            'footnote' => 'przypis, przypis dolny, odnośnik, fn, footnote',
             'blockquote' => 'cytat, cytowanie',
             'calloutNote' => 'uwaga, notatka, info, ramka, callout',
             'calloutTip' => 'wskazówka, porada, rada, ramka, callout',
@@ -177,6 +179,10 @@ return [
         'task_list' => 'Lista zadań',
 
         'description_list' => 'Lista definicji',
+
+        'page_break' => 'Podział strony',
+        'footnote' => 'Przypis',
+
         'callouts' => 'Ramka',
         'language' => 'Język',
         'language_none' => 'Język strony',
@@ -611,5 +617,35 @@ return [
     ],
     'lightbox' => [
         'close' => 'Zamknij',
+    ],
+    'pdf' => [
+        'table_of_contents' => 'Spis treści',
+        'export' => [
+            'ready' => 'Plik PDF jest gotowy',
+            'download' => 'Pobierz',
+            'failed' => 'Nie udało się utworzyć pliku PDF',
+        ],
+    ],
+    'docx' => [
+        'export' => [
+            'ready' => 'Plik Word jest gotowy',
+            'failed' => 'Nie udało się utworzyć pliku Word',
+        ],
+    ],
+    // The heading over the notes in the editor, and the link from a note back to its marker.
+    'footnotes' => [
+        'label' => 'Przypisy',
+        'back' => 'Powrót do tekstu',
+        'reference' => 'Przypis :number',
+    ],
+    'page_view' => [
+        'zoom' => 'Powiększenie',
+        'zoom_in' => 'Powiększ',
+        'zoom_out' => 'Pomniejsz',
+        'reset' => 'Rzeczywisty rozmiar',
+        'fit' => 'Dopasuj do szerokości',
+        'page' => 'Strona :page z :pages',
+        'portrait' => 'Pionowo',
+        'landscape' => 'Poziomo',
     ],
 ];

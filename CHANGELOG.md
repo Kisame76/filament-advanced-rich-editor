@@ -2,6 +2,131 @@
 
 All notable changes to `filament-advanced-rich-editor` will be documented in this file.
 
+## 1.11.0 - 2026-12-02
+
+### Added
+
+- `RichEditorPdf` prints stored content as a PDF without an editor, a form or a panel -
+  `RichEditorPdf::forRecord($article, 'content')->save('article.pdf', 's3')` from a job,
+  `->download()` from a Filament action, `->toString()` for the bytes. `forRecord()` takes
+  everything the model registered for the attribute, and the markup is the renderer's own,
+  out of its cache where it keeps one. A3, A4, A5, Letter, Legal or any size in millimetres,
+  upright or turned, margins read like the CSS shorthand, a title, a language and a project's
+  own stylesheet on top of the package's
+
+- Three engines behind one `PdfDriver` contract: DomPDF by default, which is plain PHP and
+  runs on any host, and Gotenberg or Browsershot where the paper has to match the screen. None
+  of them is a dependency - `composer require dompdf/dompdf` for the default, 3.1.6 or later,
+  since every release before it has known security advisories - and a missing one says what to
+  install. The package prints with a stylesheet of its own in CSS 2.1, the
+  only CSS DomPDF reads, and reduces the inline styles the renderer writes the same way, so
+  all three engines print one document
+
+- A cover, a header, a footer and page numbers for the PDF: `->cover()` prints the title and
+  the date on a page of their own, `->header()` and `->footer()` take a string, a view or
+  anything `Htmlable` with `{page}`, `{pages}`, `{title}` and `{date}` in it, and
+  `->pageNumbers('Page {page} of {pages}')` is the footer in one call. Neither is printed on
+  the cover. DomPDF prints them as part of the document and counts the pages in a second pass
+  where `{pages}` is asked for; Gotenberg and Browsershot hand them to Chromium as its own
+  header and footer templates
+
+- Several documents as one PDF: `RichEditorPdf::combine($parts)` prints each part on a page of
+  its own under its title, with page numbers that run on across all of them, and
+  `->tableOfContents()` lists the parts after the cover with the page each one starts on and a
+  link to it. Put together as HTML and printed once rather than merged afterwards, so there is
+  no PDF library on top. Each part keeps its own renderer, language, pictures and stylesheets,
+  and its ids are prefixed so two parts with the same heading or footnote do not share an
+  anchor
+
+- A page break, `->pageBreak()`, off by default: beside the horizontal rule in "More" and in
+  the slash menu, drawn in the editor as a labelled dashed line, stored as an empty block
+  that asks for the break in its own style - so a browser printing the page, DomPDF and
+  Chromium all break there without the package's stylesheet. A break another editor wrote is
+  read as one, Markdown leaves it out, and a PDF drops one with nothing after it
+
+- Footnotes, `->footnotes()`, off by default: after the page break in "More" and in the
+  slash menu. A raised number in the text and its note in a numbered list at the end, stored
+  the way a page writes a footnote, so the markup reads as one without the package. The
+  editor keeps markers and notes in step as the text changes - numbered in order, a deleted
+  marker takes its note along, a copy gets a copy, a cut and pasted one gets its text back,
+  undo restores both - and a click on a marker goes to its note and back. Markdown writes and
+  reads `[^1]`, a PDF prints the notes at the end of each part, and a Word file has Word's own
+  footnotes at the foot of the page. A published config needs `'footnote'` added beside
+  `'pageBreak'` in `more` and in the slash menu's `insert` group
+
+- A Word export, `RichEditorDocx`, configured exactly as the PDF is - both now extend
+  `Export\RichEditorExport` - with the sheet, the cover, the header and the footer with
+  Word's own page fields, page breaks, and a combined document with Word's own table of
+  contents. Written from the markup the PDF is printed from, element by element, not through
+  PHPWord's HTML reader: headings, lists, tables with merged cells and column widths,
+  callouts, code, pictures and links come through. PHPWord is a suggestion, not a
+  dependency - `composer require phpoffice/phpword` where Word files are wanted
+
+- A page view, `->page()`, off by default: the editor drawn as sheets the way Word lays a
+  document out - the PDF export's configured sheet unless the field names a format,
+  `->pageLandscape()`, `->pageMargins()`. A block that would run past the end of a page moves
+  to the next sheet, a heading goes with the block after it, a page break fills the rest of
+  its page, and the bar over the sheets says which page the caret is on and holds a zoom
+  that starts at the width that fits. Blocks are moved whole rather than split. Dragging a
+  picture's corner on a zoomed sheet still moves it with the cursor
+
+- Exports on the queue: a project defines an export once as a `DocumentExport` that carries
+  data and builds the PDF or the Word file from it, and runs it now with `->download()` or
+  `->save()`, or on a worker with `->queue('exports/articles.pdf', 's3', notify: $user)`. The job runs on the
+  queue the application is configured with - `QUEUE_CONNECTION`, unless
+  `pdf.queue.connection` and `pdf.queue.queue` name others - in the locale of the request it
+  came from, and sends a Filament database notification with a download link when the file
+  is written, or one saying it failed, in the file's own terms. `DocumentExported` is
+  dispatched for anything else
+
+- What means nothing on paper becomes the nearest thing that does: an embed is a link to the
+  page the service shares, a video a link to its file under its still, a checkbox ☑ or ☐, a
+  collapsible section opens, a grid becomes a table, the `#` a heading links itself with goes
+  and relative links become absolute
+
+- Every picture is embedded before the engine sees it, and the engine fetches nothing: by
+  attachment id from the disk or provider that owns it - private files included, without a
+  signed URL that could expire before a queued export runs - then by address from a public
+  disk, then over the network from hosts the project named, without following redirects. A
+  picture that cannot be read leaves its description in brackets. A provider of a project's
+  own joins in through `ProvidesFileContents`, which the Spatie provider implements
+
+### Changed
+
+- `fromMarkdown()` reads a Markdown footnote as one of the editor's footnotes. It used to keep
+  the note as a raised number, a rule and a loose numbered list, with CommonMark's anchors
+  taken off
+
+### Fixed
+
+- `toMarkdown()` wrote a table as its cells, each a paragraph of its own. It writes the pipe
+  table GitHub-flavoured Markdown reads now: an empty header row where the table has none,
+  merged cells taken apart so every cell stays in its column, each cell on one line with its
+  `|` escaped. `fromMarkdown()` drops an empty header row again, so a table makes the trip
+  without gaining one
+
+- A field with a feature switched off opened a stored document that used it as an empty
+  editor, and the first keystroke made the empty document what a save would store - a
+  glossary in a field without definition lists, say, which `fromMarkdown()` writes whenever
+  the Markdown has one. The field now loads the script for what its document holds, without
+  the button, for callouts, embeds, video and audio, file cards, link cards, locked parts,
+  task lists, definition lists, page breaks, footnotes and the font size, typeface,
+  highlight, language and named-style marks
+
+- A file card opened its file instead of saving it, and a link lost the referrer policy set
+  in the dialog, once `symfony/html-sanitizer` 8.1.12 stopped counting `download` and
+  `referrerpolicy` as safe. Both are allowed back on links (`link.sanitizer`), the policy
+  only where it withholds the address of the page - `unsafe-url` and
+  `no-referrer-when-downgrade` are dropped, and the dialog no longer offers them
+
+- Text coloured with Filament's text colour printed black in a PDF: the colour rides in a
+  custom property no PDF engine reads, and is now read out of it
+
+- The PHPDoc of `headingLevels()`, `backgroundColors()` and the colour pickers' `text()`,
+  `background()` and `colors()` says what they take: numeric strings and gaps for the levels,
+  a plain list for the colours, a colour without a label or a swatch of its own. A project
+  running PHPStan was told off for input the field was built to accept
+
 ## 1.10.0 - 2026-11-24
 
 ### Added

@@ -21,6 +21,8 @@ return [
             'orderedList' => 'ol, nummeriert, nummerierung',
             'taskList' => 'todo, aufgaben, checkliste, haken',
             'descriptionList' => 'dl, glossar, definitionen, begriffe, lexikon',
+            'pageBreak' => 'seitenumbruch, neue seite, umbruch, drucken, pdf, page break',
+            'footnote' => 'fußnote, fussnote, anmerkung, endnote, quelle, fn, footnote',
             'blockquote' => 'zitat',
             'calloutNote' => 'hinweis, info, infobox, kasten, callout',
             'calloutTip' => 'tipp, ratschlag, kasten, callout',
@@ -165,6 +167,10 @@ return [
         'task_list' => 'Aufgabenliste',
 
         'description_list' => 'Definitionsliste',
+
+        'page_break' => 'Seitenumbruch',
+        'footnote' => 'Fußnote',
+
         'callouts' => 'Infobox',
         'language' => 'Sprache',
         'language_none' => 'Sprache der Seite',
@@ -586,5 +592,35 @@ return [
     ],
     'lightbox' => [
         'close' => 'Schließen',
+    ],
+    'pdf' => [
+        'table_of_contents' => 'Inhalt',
+        'export' => [
+            'ready' => 'Deine PDF ist fertig',
+            'download' => 'Herunterladen',
+            'failed' => 'Deine PDF konnte nicht erstellt werden',
+        ],
+    ],
+    'docx' => [
+        'export' => [
+            'ready' => 'Deine Word-Datei ist fertig',
+            'failed' => 'Deine Word-Datei konnte nicht erstellt werden',
+        ],
+    ],
+    // The heading over the notes in the editor, and the link from a note back to its marker.
+    'footnotes' => [
+        'label' => 'Fußnoten',
+        'back' => 'Zurück zum Text',
+        'reference' => 'Fußnote :number',
+    ],
+    'page_view' => [
+        'zoom' => 'Zoom',
+        'zoom_in' => 'Vergrößern',
+        'zoom_out' => 'Verkleinern',
+        'reset' => 'Originalgröße',
+        'fit' => 'An Breite anpassen',
+        'page' => 'Seite :page von :pages',
+        'portrait' => 'Hochformat',
+        'landscape' => 'Querformat',
     ],
 ];

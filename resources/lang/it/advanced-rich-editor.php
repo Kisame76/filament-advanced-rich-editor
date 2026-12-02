@@ -21,6 +21,8 @@ return [
             'orderedList' => 'ol, numerato, numeri, numerazione',
             'taskList' => 'todo, attività, checklist, spunta, compiti',
             'descriptionList' => 'dl, glossario, definizioni, termini, dizionario',
+            'pageBreak' => 'interruzione di pagina, nuova pagina, interruzione, stampa, pdf, page break',
+            'footnote' => 'nota a piè di pagina, nota, citazione, fn, footnote',
             'blockquote' => 'citazione, cita',
             'calloutNote' => 'nota, info, riquadro, callout',
             'calloutTip' => 'suggerimento, consiglio, riquadro, callout',
@@ -177,6 +179,10 @@ return [
         'task_list' => 'Elenco attività',
 
         'description_list' => 'Elenco di definizioni',
+
+        'page_break' => 'Interruzione di pagina',
+        'footnote' => 'Nota a piè di pagina',
+
         'callouts' => 'Riquadro',
         'language' => 'Lingua',
         'language_none' => 'Lingua della pagina',
@@ -611,5 +617,35 @@ return [
     ],
     'lightbox' => [
         'close' => 'Chiudi',
+    ],
+    'pdf' => [
+        'table_of_contents' => 'Indice',
+        'export' => [
+            'ready' => 'Il PDF è pronto',
+            'download' => 'Scarica',
+            'failed' => 'Non è stato possibile creare il PDF',
+        ],
+    ],
+    'docx' => [
+        'export' => [
+            'ready' => 'Il file Word è pronto',
+            'failed' => 'Non è stato possibile creare il file Word',
+        ],
+    ],
+    // The heading over the notes in the editor, and the link from a note back to its marker.
+    'footnotes' => [
+        'label' => 'Note',
+        'back' => 'Torna al testo',
+        'reference' => 'Nota :number',
+    ],
+    'page_view' => [
+        'zoom' => 'Zoom',
+        'zoom_in' => 'Ingrandisci',
+        'zoom_out' => 'Riduci',
+        'reset' => 'Dimensioni effettive',
+        'fit' => 'Adatta alla larghezza',
+        'page' => 'Pagina :page di :pages',
+        'portrait' => 'Verticale',
+        'landscape' => 'Orizzontale',
     ],
 ];

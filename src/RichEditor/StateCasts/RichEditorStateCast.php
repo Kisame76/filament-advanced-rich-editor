@@ -8,6 +8,7 @@ use Filament\Forms\Components\RichEditor\StateCasts\RichEditorStateCast as BaseR
 use Illuminate\Contracts\Support\Htmlable;
 use Kisame76\FilamentAdvancedRichEditor\Forms\Components\AdvancedRichEditor;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\BlockContent;
+use Kisame76\FilamentAdvancedRichEditor\RichEditor\Footnotes;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Nodes\FileCard;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Nodes\Media;
 use Tiptap\Editor;
@@ -49,7 +50,7 @@ class RichEditorStateCast extends BaseRichEditorStateCast
 
         $document = (new BlockContent)->apply(parent::set($state));
 
-        return FileCard::withoutDrawnContent($this->resolveMediaSources($document));
+        return Footnotes::withoutDrawnContent(FileCard::withoutDrawnContent($this->resolveMediaSources($document)));
     }
 
     /**
