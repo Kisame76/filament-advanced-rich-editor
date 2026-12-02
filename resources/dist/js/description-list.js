@@ -20,6 +20,14 @@ const TERM = 'descriptionTerm'
 const DETAILS = 'descriptionDetails'
 
 /**
+ * Whether a transaction is a shared document's - another person's change arriving, or the
+ * document being bound - see `collaboration/index.js`.
+ */
+export function fromSharedDocument(tr) {
+    return tr.getMeta('y-sync$') !== undefined
+}
+
+/**
  * The paragraphs of a run, read the way glossaries are written: term, meaning, term,
  * meaning. A run of an odd length ends on a term, which is a list somebody is in the middle
  * of writing rather than a mistake.
@@ -408,6 +416,13 @@ export default () => {
                     // any list - and never on a click, so an empty list somebody left behind on
                     // purpose is not taken away for moving the caret.
                     appendTransaction(transactions, oldState, state) {
+                        // Another person's change arrives already put right by their own
+                        // editor. Putting it right again here would be the same fix made
+                        // twice, at once, by two people - and a shared document keeps both.
+                        if (transactions.some(fromSharedDocument)) {
+                            return null
+                        }
+
                         // Where the list starting here began before these edits.
                         const before = (pos) => {
                             let mapped = pos

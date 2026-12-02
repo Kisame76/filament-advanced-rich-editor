@@ -555,6 +555,14 @@ return [
         'discard' => 'Odrzuć',
     ],
 
+    'collaboration' => [
+        'with' => 'Również tutaj:',
+        'offline' => 'Połączenie z innymi zostało przerwane. Pisz dalej: twoje zmiany dotrą do nich, gdy wróci.',
+        'unavailable' => 'Wspólna edycja jest teraz niedostępna. To pole działa jak zwykle i zapisuje się razem z formularzem.',
+        'late' => 'Ktoś inny już edytował to pole, a to, co wpisałeś podczas łączenia, jest tylko na tym ekranie. Skopiuj to i odśwież stronę, aby dołączyć.',
+        'anonymous' => 'Ktoś',
+    ],
+
     'drag_handle' => [
         'drag' => 'Przeciągnij, aby przenieść ten blok, kliknij, aby go zaznaczyć',
         'insert' => 'Dodaj blok poniżej',

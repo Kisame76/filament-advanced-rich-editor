@@ -554,6 +554,14 @@ return [
         'discard' => 'Kassér',
     ],
 
+    'collaboration' => [
+        'with' => 'Også her:',
+        'offline' => 'Forbindelsen til de andre er afbrudt. Skriv videre: dine ændringer når frem, så snart den er tilbage.',
+        'unavailable' => 'Fælles redigering er ikke tilgængelig lige nu. Feltet virker som normalt og gemmes med formularen.',
+        'late' => 'En anden redigerede allerede dette felt, og det, du skrev under forbindelsen, findes kun på denne skærm. Kopiér det, og genindlæs siden for at være med.',
+        'anonymous' => 'En person',
+    ],
+
     'drag_handle' => [
         'drag' => 'Træk for at flytte denne blok, klik for at markere den',
         'insert' => 'Tilføj en blok nedenfor',

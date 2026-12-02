@@ -2,6 +2,18 @@
 
 All notable changes to `filament-advanced-rich-editor` will be documented in this file.
 
+## 1.12.0 - 2026-12-02
+
+### Added
+
+- `->collaborative()` lets several people edit one field at the same time: each sees the
+  others type and where their caret is, undo takes back only their own changes, and a
+  disabled field watches without writing. The browser shares the document through Yjs and a
+  Hocuspocus server the project runs - `examples/collaboration-server` is a small one - and
+  the field signs a token (`CollaborationToken`) that tells the server which document this
+  is and whether this person may write in it. Off until `collaboration.url` and
+  `collaboration.secret` are set; saving is unchanged.
+
 ## 1.11.0 - 2026-12-02
 
 ### Added

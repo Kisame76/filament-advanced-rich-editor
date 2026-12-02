@@ -555,6 +555,14 @@ return [
         'discard' => 'Scarta',
     ],
 
+    'collaboration' => [
+        'with' => 'Anche qui:',
+        'offline' => 'La connessione con gli altri si è interrotta. Continua a scrivere: le tue modifiche arriveranno appena torna.',
+        'unavailable' => 'La modifica condivisa non è disponibile al momento. Questo campo funziona come sempre e si salva con il modulo.',
+        'late' => 'Qualcun altro stava già modificando questo campo, e ciò che hai scritto durante la connessione è solo su questo schermo. Copialo e ricarica la pagina per unirti.',
+        'anonymous' => 'Qualcuno',
+    ],
+
     'drag_handle' => [
         'drag' => 'Trascina per spostare questo blocco, fai clic per selezionarlo',
         'insert' => 'Aggiungi un blocco sotto',

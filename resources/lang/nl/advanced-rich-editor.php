@@ -555,6 +555,14 @@ return [
         'discard' => 'Verwerpen',
     ],
 
+    'collaboration' => [
+        'with' => 'Ook hier:',
+        'offline' => 'De verbinding met de anderen is verbroken. Schrijf gewoon verder: je wijzigingen bereiken hen zodra die terug is.',
+        'unavailable' => 'Samen bewerken is nu niet beschikbaar. Dit veld werkt zoals altijd en wordt met het formulier opgeslagen.',
+        'late' => 'Iemand anders was dit veld al aan het bewerken, en wat je tijdens het verbinden typte staat alleen op dit scherm. Kopieer het en laad de pagina opnieuw om mee te doen.',
+        'anonymous' => 'Iemand',
+    ],
+
     'drag_handle' => [
         'drag' => 'Sleep om dit blok te verplaatsen, klik om het te selecteren',
         'insert' => 'Blok eronder toevoegen',

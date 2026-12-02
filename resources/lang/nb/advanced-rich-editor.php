@@ -554,6 +554,14 @@ return [
         'discard' => 'Forkast',
     ],
 
+    'collaboration' => [
+        'with' => 'Også her:',
+        'offline' => 'Forbindelsen til de andre er brutt. Skriv videre: endringene dine når dem så snart den er tilbake.',
+        'unavailable' => 'Felles redigering er ikke tilgjengelig akkurat nå. Feltet fungerer som vanlig og lagres med skjemaet.',
+        'late' => 'Noen andre redigerte allerede dette feltet, og det du skrev mens det koblet til, finnes bare på denne skjermen. Kopier det, og last inn siden på nytt for å bli med.',
+        'anonymous' => 'Noen',
+    ],
+
     'drag_handle' => [
         'drag' => 'Dra for å flytte denne blokken, klikk for å markere den',
         'insert' => 'Legg til en blokk under',

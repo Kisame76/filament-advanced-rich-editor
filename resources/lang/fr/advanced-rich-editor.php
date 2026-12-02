@@ -555,6 +555,14 @@ return [
         'discard' => 'L\'abandonner',
     ],
 
+    'collaboration' => [
+        'with' => 'Également ici :',
+        'offline' => 'La connexion avec les autres est perdue. Continuez à écrire : vos modifications leur parviendront dès son retour.',
+        'unavailable' => 'L’édition à plusieurs n’est pas disponible pour le moment. Ce champ fonctionne normalement et s’enregistre avec le formulaire.',
+        'late' => 'Quelqu’un modifiait déjà ce champ, et ce que vous avez tapé pendant la connexion n’existe que sur cet écran. Copiez-le, puis rechargez la page pour les rejoindre.',
+        'anonymous' => 'Quelqu’un',
+    ],
+
     'drag_handle' => [
         'drag' => 'Faites glisser pour déplacer ce bloc, cliquez pour le sélectionner',
         'insert' => 'Ajouter un bloc en dessous',

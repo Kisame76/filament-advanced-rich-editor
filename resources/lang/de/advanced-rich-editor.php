@@ -530,6 +530,14 @@ return [
         'discard' => 'Verwerfen',
     ],
 
+    'collaboration' => [
+        'with' => 'Ebenfalls hier:',
+        'offline' => 'Die Verbindung zu den anderen ist unterbrochen. Schreib weiter: Deine Änderungen erreichen sie, sobald sie zurück ist.',
+        'unavailable' => 'Gemeinsames Bearbeiten ist gerade nicht verfügbar. Dieses Feld funktioniert wie gewohnt und wird mit dem Formular gespeichert.',
+        'late' => 'Jemand anderes hat dieses Feld bereits bearbeitet, und was du während des Verbindens getippt hast, steht nur auf diesem Bildschirm. Kopiere es und lade die Seite neu, um mitzumachen.',
+        'anonymous' => 'Jemand',
+    ],
+
     'drag_handle' => [
         'drag' => 'Ziehen verschiebt diesen Block, Klicken wählt ihn aus',
         'insert' => 'Block darunter einfügen',

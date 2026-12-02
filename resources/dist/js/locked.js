@@ -91,6 +91,16 @@ export function isLoad(tr) {
     )
 }
 
+/**
+ * Whether a transaction is a shared document's - another person's change arriving, or the
+ * document being bound - see `collaboration/index.js`. Never refused: it is already in
+ * everybody else's document, and refusing it here would leave this screen showing one that
+ * nobody else has. Whoever made the change was held to the lock when they made it.
+ */
+export function fromSharedDocument(tr) {
+    return tr.getMeta('y-sync$') !== undefined
+}
+
 export default () => {
     const tiptap = window.FilamentRichEditor?.tiptap?.core
     const pmState = window.FilamentRichEditor?.tiptap?.pmState
@@ -206,7 +216,8 @@ export default () => {
             return [
                 new Plugin({
                     key: new PluginKey('arteLocked'),
-                    filterTransaction: (tr) => !tr.docChanged || isLoad(tr) || keepsLockedParts(tr.before, tr.doc),
+                    filterTransaction: (tr) =>
+                        !tr.docChanged || isLoad(tr) || fromSharedDocument(tr) || keepsLockedParts(tr.before, tr.doc),
                 }),
             ]
         },

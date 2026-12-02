@@ -201,13 +201,16 @@ it('keeps the published assets identical to the source ones', function (): void 
             ->and(file_get_contents($published))->toBe(file_get_contents($source), basename($source).' differs from its published copy');
     }
 
-    // And nothing published that no longer has a source.
+    // And nothing published that no longer has a source. The one file that is built rather
+    // than copied has its source in a folder of its own, and CI builds it again and compares
+    // - see `scripts/build-collaboration.mjs`.
     $orphans = array_map('basename', array_diff(
         glob($root.'/resources/dist/js/*.js') ?: [],
         array_map(fn (string $file): string => $root.'/resources/dist/js/'.basename($file), $sources),
     ));
 
-    expect(array_values($orphans))->toBe([]);
+    expect(array_values($orphans))->toBe(['collaboration.js'])
+        ->and($root.'/resources/js/collaboration/index.js')->toBeReadableFile();
 });
 
 it('lists no hook that has since been given rules of its own', function (): void {
