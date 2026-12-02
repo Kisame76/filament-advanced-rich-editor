@@ -1,0 +1,12 @@
+{
+  "name": "rich-editor-collaboration-server",
+  "private": true,
+  "type": "module",
+  "description": "A small Hocuspocus server for fields that use ->collaborative(): checks the token the field signed, keeps documents in memory.",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@hocuspocus/server": "4.9.0"
+  }
+}

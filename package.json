@@ -2,8 +2,9 @@
   "name": "filament-advanced-rich-editor",
   "private": true,
   "type": "module",
-  "description": "Development tooling for the JavaScript this package ships. Nothing here is published or bundled: the editor's scripts are hand-written ES modules that Filament loads verbatim.",
+  "description": "Development tooling for the JavaScript this package ships. The editor's scripts are hand-written ES modules that Filament loads verbatim; the one exception is collaboration.js, which bundles Yjs and the Hocuspocus provider and is built by npm run build.",
   "scripts": {
+    "build": "node scripts/build-collaboration.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "biome lint",
@@ -11,7 +12,12 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
+    "@hocuspocus/provider": "4.9.0",
+    "@tiptap/y-tiptap": "3.3.1",
+    "esbuild": "0.28.2",
     "jsdom": "^31.0.1",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.0",
+    "y-protocols": "1.0.7",
+    "yjs": "13.6.33"
   }
 }

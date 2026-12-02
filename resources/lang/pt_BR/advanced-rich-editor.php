@@ -555,6 +555,14 @@ return [
         'discard' => 'Descartar',
     ],
 
+    'collaboration' => [
+        'with' => 'Também aqui:',
+        'offline' => 'A conexão com os outros caiu. Continue escrevendo: suas alterações chegam a eles assim que ela voltar.',
+        'unavailable' => 'A edição em conjunto não está disponível agora. Este campo funciona normalmente e é salvo com o formulário.',
+        'late' => 'Outra pessoa já estava editando este campo, e o que você digitou durante a conexão está só nesta tela. Copie o texto e recarregue a página para participar.',
+        'anonymous' => 'Alguém',
+    ],
+
     'drag_handle' => [
         'drag' => 'Arraste para mover este bloco, clique para selecioná-lo',
         'insert' => 'Adicionar um bloco abaixo',

@@ -32,6 +32,7 @@ on top of it, checked against the current Filament v5 release:
 | **Pasting from Word** | What Word wrote, minus what the sanitiser strips on save | [Cleaned on the way in](#pasting-from-word-and-google-docs): the list Word writes as twelve paragraphs is a list again, and somebody else's fonts, sizes and colours stay behind |
 | **Accessibility** | — | [A check](#accessibility-check) for missing alt text, "click here" links, skipped heading levels, tables with no header row and colours too weak to read, [asked of every stored document](#diagnosing-stored-documents) as well — and [`lang` on a passage](#language-of-a-passage), which is what WCAG 3.1.2 actually asks for |
 | **Closing the tab** | The text is gone | [A draft kept in the browser](#drafts-in-the-browser), offered back the next time the field is opened, and a warning before the tab closes |
+| **Two people, one field** | The last one to save wins, and neither saw the other | [Editing together](#editing-together): each sees the others type and where their caret is, undo takes back only your own, and a disabled field watches without writing — through a Yjs server you run |
 | **Seeing the HTML** | — | [The document in Filament's own code editor](#source-code) |
 | **Seeing the page** | — | [A preview in an isolated frame](#preview) drawn with *your* stylesheet rather than the editor's — the panel's CSS cannot reach inside it, which is what makes it the page rather than a flattering copy of it |
 | **How long it is** | `minLength()` / `maxLength()` count characters, and an untouched field still stores one empty paragraph | [A visible counter](#character-count) in characters or words, [word counts and rules about what the document holds](#rules-about-the-content), [an empty document that fails `required`](#required-and-what-counts-as-empty) instead of passing it, and [`null` in the column](#storing-nothing-instead-of-pp) when you ask for it |
@@ -91,7 +92,8 @@ Everything is off, on or replaceable per field, and the defaults live in one con
 
 **[Getting it right](#getting-it-right)** — [Accessibility check](#accessibility-check) ·
 [Diagnosing stored documents](#diagnosing-stored-documents) ·
-[Drafts in the browser](#drafts-in-the-browser) · [Character count](#character-count) ·
+[Drafts in the browser](#drafts-in-the-browser) · [Editing together](#editing-together) ·
+[Character count](#character-count) ·
 [Rules about the content](#rules-about-the-content) ·
 [Being told a document was saved](#being-told-a-document-was-saved) ·
 [Preview](#preview) ·
@@ -4483,6 +4485,125 @@ because the tab that wrote one is usually the tab that is never coming back.
 Where the browser has no storage to offer - a private window, storage switched off, a
 third-party iframe - the field is the field it was before: no draft, no bar, no question on
 the way out.
+
+### Editing together
+
+**Off until you run a server.** Several people in one field at the same time, each seeing the
+others type and where their caret is. The browser shares the document through
+[Yjs](https://yjs.dev) and a [Hocuspocus](https://tiptap.dev/docs/hocuspocus) server that the
+project runs; the field adds the one decision that server cannot make, which is which document
+this is and whether this person may write in it.
+
+```php
+AdvancedRichEditor::make('content')
+    ->collaborative()                     // default: config('...collaboration.enabled')
+    ->collaborationUser(fn (): array => [ // default: the signed-in user's name, a colour from who they are
+        'name' => auth()->user()->display_name,
+    ]);
+```
+
+```dotenv
+RICH_EDITOR_COLLABORATION_URL=wss://collab.example.com
+RICH_EDITOR_COLLABORATION_SECRET=   # php -r "echo bin2hex(random_bytes(32));"
+```
+
+A field is shared only where all three are there: the URL, the secret, and a record. On a
+page that creates a record there is nothing two people could have open yet, and an
+environment without a server - CI, a laptop - keeps ordinary fields rather than fields
+waiting for something that never comes.
+
+**Saving is what it always was.** Whoever submits the form stores the document everybody is
+looking at: the form's state follows the shared document, so there is nothing to merge on the
+server and nothing new to store. What the server holds is the live document while people have
+it open. The example server keeps it in memory, so when the last person leaves, what nobody
+saved is gone - exactly as it is for one person closing a tab.
+
+**The server.** [`examples/collaboration-server`](../examples/collaboration-server) in the
+repository is a small one, a few dozen lines around Hocuspocus:
+
+```bash
+cd examples/collaboration-server && npm install
+RICH_EDITOR_COLLABORATION_SECRET=... npm start   # PORT=1234, HOST=127.0.0.1
+```
+
+Put it behind the same TLS proxy as the application and point `collaboration.url` at it
+with `wss://`. Any Hocuspocus server works, as long as its `onAuthenticate` checks the token
+the way `token.mjs` there does.
+
+**The token.** The field signs one for every page it renders: the document's name, read-only
+or not, the user's identifier and an expiry, as an HMAC-SHA256 with the shared secret. The
+server lets a browser in only with a token for exactly that document, and makes the
+connection read-only where the token says so. Nothing about it needs a database, a session or
+a call back to the application. A page that stays open longer than `collaboration.token_ttl`
+(five minutes) asks the field for a new token the next time it connects.
+`CollaborationToken::verify()` is the same check in PHP, for a server of your own.
+
+**Who may write.** A [disabled](https://filamentphp.com/docs/forms/fields/getting-started#disabling-a-field)
+field is a read-only one: whoever may look but not write watches the others type, and the
+server refuses anything their browser sends. A hidden field gets no token at all.
+
+```php
+AdvancedRichEditor::make('content')
+    ->collaborative()
+    ->disabled(fn (Article $record): bool => auth()->user()->cannot('update', $record));
+```
+
+**Which document.** The record's morph class, its key and the field's path:
+`App\Models\Article.1.data.content`. Two fields on one record are two documents, and the same
+field on two records is two documents. Name one yourself where that is not what tells two of
+them apart - a field inside a repeater, whose path changes with every page load, or one
+document that two forms share:
+
+```php
+->collaborationDocument(fn (Article $record): string => "handbook.{$record->getKey()}")
+```
+
+What happens, in the order it happens:
+
+| When | What happens |
+|---|---|
+| Opening the page | the editor starts from the record, exactly as an unshared one does |
+| The server answers | the shared document takes over the editor; if it was empty, this editor's content becomes its first version |
+| Nobody else is there | nothing to see: a shared field nobody shares looks like any other |
+| Somebody else is | a bar above the document names them, and their caret and selection show in their colour |
+| The connection drops | a note after a few seconds; writing goes on, and the changes meet when it is back |
+| The server never answers | a note after `collaboration.patience`; the field works and saves as an unshared one |
+
+**Undo takes back your own changes**, mapped through everything the others did since -
+`Ctrl+Z`, the toolbar's buttons and the browser's own Edit menu alike. Filament's history
+would take back theirs too, so it is switched off for as long as the document is shared.
+
+**A value set on the server does not replace the shared document.** While it is shared, the
+document is what the people in it have written, and the form's state follows it rather than
+the other way round: the echo of a save would otherwise put back an older version over
+somebody's typing. A [Filament action](#custom-tools) - a link, an image, anything with a
+modal - still lands where its selection was, even when the others typed above it while the
+modal was open.
+
+**Two first versions.** The first editor to find the shared document empty writes its
+content into it. Two editors that open the same untouched document within the same moment
+write the same first version, and it is kept once. Two that start from different content -
+somebody saved in between - keep both, one after the other, where you can see them and
+delete one.
+
+**Typing while it connects.** What is typed before the server has answered is on that screen
+only. If the shared document turns out to have content already, it is not bound to the
+editor - that would throw the typing away - and the bar says so: copy the text and reload the
+page to join the others.
+
+**A record changed somewhere else while the document is open** - through an API, a job, or a
+form that does not share the field - does not reach the people in it: the shared document is
+what they see and what the next save stores, until the last of them leaves. Keep writes to a
+shared field to the shared field.
+
+**Drafts in the browser are off for a shared field.** Restoring one would put an old copy
+back over what the others wrote since; the shared document is already what survives a lost
+reply.
+
+The browser side is the one file in this package that is built rather than written:
+`resources/dist/js/collaboration.js`, about 150 KB (48 KB compressed), loaded only by fields
+that are shared. It uses the TipTap and ProseMirror that Filament already runs rather than a
+copy of its own.
 
 ### Character count
 

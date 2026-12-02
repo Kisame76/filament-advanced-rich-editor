@@ -90,6 +90,16 @@ export function replacesWholeDocument(steps, sizeBefore) {
 }
 
 /**
+ * Whether a transaction is a shared document's - another person's change arriving, or the
+ * document being bound - see `collaboration/index.js`. Never refused: the change is already
+ * in everybody else's document, and refusing it here would leave this screen showing one
+ * that nobody else has. The person who made it was held to the limit when they made it.
+ */
+export function fromSharedDocument(transaction) {
+    return transaction.getMeta('y-sync$') !== undefined
+}
+
+/**
  * What a key belonging to ProseMirror's history plugin looks like.
  *
  * A prefix rather than a constant, because `PluginKey` builds its key by appending `$` to
@@ -148,6 +158,7 @@ export function limitPluginsFor(editor, pmState) {
                     state.doc.content.size,
                 ),
                 isHistory: () => isHistoryTransaction(transaction, state.plugins),
+                fromSharedDocument: () => fromSharedDocument(transaction),
             }),
         }),
     ]
@@ -173,8 +184,16 @@ export function limitPluginsFor(editor, pmState) {
  * branch reads. `before` costs the same again and is needed only in the last branch, which
  * is reached only once the result is already too long.
  */
-export function allowsTransaction({ limit, changed, before, after, replacesWholeDocument: isWhole, isHistory }) {
-    if (!limit || !changed || isWhole || isHistory()) {
+export function allowsTransaction({
+    limit,
+    changed,
+    before,
+    after,
+    replacesWholeDocument: isWhole,
+    isHistory,
+    fromSharedDocument = () => false,
+}) {
+    if (!limit || !changed || isWhole || isHistory() || fromSharedDocument()) {
         return true
     }
 

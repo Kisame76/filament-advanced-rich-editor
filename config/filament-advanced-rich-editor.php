@@ -340,6 +340,40 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Editing together
+    |--------------------------------------------------------------------------
+    | Several people in one field at the same time, each seeing the others type and
+    | where their caret is. The browser shares the document through Yjs and a
+    | Hocuspocus server the project runs - `examples/collaboration-server` in the
+    | repository is a small one - and the field signs a token that tells the server
+    | which document this is and whether this person may write in it. Saving is
+    | what it always was: whoever submits the form stores the shared document.
+    |
+    | Off unless switched on, here or per field with `->collaborative()`. A field is
+    | only shared where it has a record and both 'url' and 'secret' are set, so an
+    | environment without a server keeps ordinary fields rather than broken ones.
+    |
+    | 'url' is the server's WebSocket address, e.g. 'wss://collab.example.com'.
+    | 'secret' is shared with the server and signs the tokens: at least 32
+    | characters, `php -r "echo bin2hex(random_bytes(32));"`. 'token_ttl' is how
+    | long a token lets a browser in, in seconds; a page open longer asks for a new
+    | one on its next connection. 'patience' is how long the browser waits for the
+    | server, in milliseconds, before saying it is not there. 'colors' are what the
+    | carets of other people are drawn in, one per person, picked from who they are.
+    */
+    'collaboration' => [
+        'enabled' => false,
+        // Read from the environment, because the secret is one: it does not belong in a
+        // config file that is committed.
+        'url' => env('RICH_EDITOR_COLLABORATION_URL'), // @phpstan-ignore larastan.noEnvCallsOutsideOfConfig
+        'secret' => env('RICH_EDITOR_COLLABORATION_SECRET'), // @phpstan-ignore larastan.noEnvCallsOutsideOfConfig
+        'token_ttl' => 300,
+        'patience' => 4000,
+        'colors' => ['#be123c', '#a21caf', '#7c3aed', '#4338ca', '#1d4ed8', '#0e7490', '#047857', '#b45309'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Drag handle
     |--------------------------------------------------------------------------
     | The grip that appears in the margin of the block under the mouse, and the plus

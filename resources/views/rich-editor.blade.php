@@ -29,7 +29,7 @@
         $pasteSettings, $dragHandleSettings, $autosaveSettings, $accessibilitySettings,
         $typographySettings, $characterCountSettings, $indentSettings, $shortcutSettings,
         $lockedSettings, $documentUploadSettings, $pageBreakSettings, $footnoteSettings,
-        $pageViewSettings),
+        $pageViewSettings, $collaborationSettings),
         resolved alongside them
       - x-filament::input.wrapper ->class([...]): added 'fi-arte' so every rule this
         package ships can be scoped to our editor and never leaks into a plain
@@ -139,6 +139,7 @@
     $pasteSettings = $getPasteSettingsForJs();
     $dragHandleSettings = $getDragHandleSettingsForJs();
     $autosaveSettings = $getAutosaveSettingsForJs();
+    $collaborationSettings = $getCollaborationSettingsForJs();
     $accessibilitySettings = $getAccessibilitySettingsForJs();
     $characterCountSettings = $getCharacterCountSettingsForJs();
     $typographySettings = $getTypographySettingsForJs();
@@ -373,6 +374,7 @@
                     @if ($pageBreakSettings) data-arte-page-break="{{ json_encode($pageBreakSettings) }}" @endif
                     @if ($footnoteSettings) data-arte-footnotes="{{ json_encode($footnoteSettings) }}" @endif
                     @if ($pageViewSettings) data-arte-page="{{ json_encode($pageViewSettings) }}" @endif
+                    @if ($collaborationSettings) data-arte-collaboration="{{ json_encode($collaborationSettings) }}" @endif
                 >
                     @php ob_start(); @endphp
                     @foreach ($floatingToolbars as $nodeName => $buttons)

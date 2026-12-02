@@ -25,6 +25,7 @@ use Kisame76\FilamentAdvancedRichEditor\RichEditor\Concerns\ChecksItsContent;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Concerns\ChoosesTypefaces;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Concerns\ColoursText;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Concerns\CountsCharacters;
+use Kisame76\FilamentAdvancedRichEditor\RichEditor\Concerns\EditsTogether;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Concerns\FloatsToolbars;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Concerns\FormatsBlocks;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Concerns\FormatsText;
@@ -54,6 +55,7 @@ use Kisame76\FilamentAdvancedRichEditor\RichEditor\Plugins\CalloutPlugin;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Plugins\CharacterCountPlugin;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Plugins\CharactersPlugin;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Plugins\CodeBlockPlugin;
+use Kisame76\FilamentAdvancedRichEditor\RichEditor\Plugins\CollaborationPlugin;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Plugins\DateTimePlugin;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Plugins\DescriptionListPlugin;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Plugins\DragHandlePlugin;
@@ -124,6 +126,7 @@ class AdvancedRichEditor extends RichEditor
     use ChoosesTypefaces;
     use ColoursText;
     use CountsCharacters;
+    use EditsTogether;
     use FloatsToolbars;
     use FormatsBlocks;
     use FormatsText;
@@ -529,6 +532,16 @@ class AdvancedRichEditor extends RichEditor
         $this->plugins(
             static fn (AdvancedRichEditor $component): array => $component->hasAutosave()
                 ? [AutosavePlugin::make()]
+                : [],
+        );
+
+        // Off - which it is unless a project runs a collaboration server and says so - means
+        // the bundle is never loaded, and the field is the one it always was. Nothing about
+        // it is stored: what is shared is the document on screen, and what is saved is what
+        // the form submits.
+        $this->plugins(
+            static fn (AdvancedRichEditor $component): array => $component->isCollaborative()
+                ? [CollaborationPlugin::make()]
                 : [],
         );
 

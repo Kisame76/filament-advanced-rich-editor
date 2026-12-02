@@ -555,6 +555,14 @@ return [
         'discard' => 'Zahodit',
     ],
 
+    'collaboration' => [
+        'with' => 'Také zde:',
+        'offline' => 'Spojení s ostatními bylo přerušeno. Pište dál: vaše změny se k nim dostanou, jakmile bude obnoveno.',
+        'unavailable' => 'Společné úpravy teď nejsou k dispozici. Toto pole funguje jako obvykle a uloží se s formulářem.',
+        'late' => 'Toto pole už upravoval někdo jiný a to, co jste napsali během připojování, je jen na této obrazovce. Zkopírujte to a znovu načtěte stránku, abyste se připojili.',
+        'anonymous' => 'Někdo',
+    ],
+
     'drag_handle' => [
         'drag' => 'Přetažením blok přesunete, kliknutím ho vyberete',
         'insert' => 'Přidat blok níže',

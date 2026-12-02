@@ -555,6 +555,14 @@ return [
         'discard' => 'Kasta',
     ],
 
+    'collaboration' => [
+        'with' => 'Också här:',
+        'offline' => 'Anslutningen till de andra har brutits. Fortsätt skriva: dina ändringar når dem så snart den är tillbaka.',
+        'unavailable' => 'Gemensam redigering är inte tillgänglig just nu. Fältet fungerar som vanligt och sparas med formuläret.',
+        'late' => 'Någon annan redigerade redan det här fältet, och det du skrev medan det anslöt finns bara på den här skärmen. Kopiera det och ladda om sidan för att vara med.',
+        'anonymous' => 'Någon',
+    ],
+
     'drag_handle' => [
         'drag' => 'Dra för att flytta blocket, klicka för att markera det',
         'insert' => 'Lägg till ett block nedanför',

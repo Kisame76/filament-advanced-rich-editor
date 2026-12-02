@@ -2988,6 +2988,97 @@ body.fi-arte-fullscreen-lock {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Editing together                                                           */
+/* -------------------------------------------------------------------------- */
+
+/*
+ * Who else is in the document, or why nobody can be. The draft bar's place and shape, grey
+ * while all is well and amber when something is not - and absent while nobody else is there,
+ * so a shared field nobody shares looks like any other.
+ */
+.fi-arte-collaboration-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem 0.625rem;
+    flex-wrap: wrap;
+    padding: 0.375rem 0.75rem;
+    border-bottom: 1px solid var(--fi-arte-divider-color, rgba(9, 9, 11, 0.15));
+    background-color: var(--gray-50, #fafafa);
+    color: var(--gray-700, #3f3f46);
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+}
+
+.fi-arte-collaboration-bar:where(.dark, .dark *) {
+    border-color: color-mix(in oklab, var(--color-white, #fff) 15%, transparent);
+    background-color: color-mix(in oklab, var(--color-white, #fff) 5%, transparent);
+    color: var(--gray-300, #d4d4d8);
+}
+
+.fi-arte-collaboration-bar[data-tone='warning'] {
+    background-color: var(--amber-50, #fffbeb);
+    color: var(--amber-900, #78350f);
+}
+
+.fi-arte-collaboration-bar[data-tone='warning']:where(.dark, .dark *) {
+    background-color: color-mix(in oklab, var(--amber-400, #fbbf24) 12%, transparent);
+    color: var(--amber-200, #fde68a);
+}
+
+.fi-arte-collaboration-message {
+    margin: 0;
+}
+
+/* A name with a dot in the colour that person's caret is drawn in. */
+.fi-arte-collaboration-person {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    font-weight: 500;
+}
+
+.fi-arte-collaboration-person::before {
+    content: '';
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    background-color: var(--fi-arte-collaboration-color, #71717a);
+}
+
+/*
+ * Another person's caret: a line in their colour with their name on a tab above it. The
+ * colour arrives as a custom property and nothing else, checked to be a colour first - it
+ * was written by another person's browser.
+ */
+.fi-arte-collaboration-caret {
+    position: relative;
+    margin-inline: -1px;
+    border-inline-start: 2px solid var(--fi-arte-collaboration-color, #71717a);
+    word-break: normal;
+    pointer-events: none;
+}
+
+.fi-arte-collaboration-caret-label {
+    position: absolute;
+    bottom: 100%;
+    inset-inline-start: -2px;
+    padding: 0 0.25rem;
+    border-radius: 0.25rem 0.25rem 0.25rem 0;
+    background-color: var(--fi-arte-collaboration-color, #71717a);
+    color: #fff;
+    font-size: 0.6875rem;
+    font-style: normal;
+    font-weight: 600;
+    line-height: 1rem;
+    white-space: nowrap;
+    user-select: none;
+}
+
+.fi-arte-collaboration-selection {
+    background-color: color-mix(in srgb, var(--fi-arte-collaboration-color, #71717a) 25%, transparent);
+}
+
+/* -------------------------------------------------------------------------- */
 /* Format brush                                                               */
 /* -------------------------------------------------------------------------- */
 

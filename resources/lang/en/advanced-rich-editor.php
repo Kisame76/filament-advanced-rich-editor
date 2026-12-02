@@ -556,6 +556,14 @@ return [
         'discard' => 'Discard it',
     ],
 
+    'collaboration' => [
+        'with' => 'Also here:',
+        'offline' => 'The connection to the others is lost. Keep writing: your changes reach them once it is back.',
+        'unavailable' => 'Editing together is not available right now. This field works as usual and saves with the form.',
+        'late' => 'Someone else was already editing this field, and what you typed while it connected is only on this screen. Copy it, then reload the page to join them.',
+        'anonymous' => 'Someone',
+    ],
+
     'drag_handle' => [
         'drag' => 'Drag to move this block, click to select it',
         'insert' => 'Add a block below',

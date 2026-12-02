@@ -42,6 +42,14 @@ export const REMEMBERED = 100
 const ID = /^[A-Za-z0-9_-]{1,64}$/
 
 /**
+ * Whether a transaction is a shared document's - another person's change arriving, or the
+ * document being bound - see `collaboration/index.js`.
+ */
+export function fromSharedDocument(tr) {
+    return tr.getMeta('y-sync$') !== undefined
+}
+
+/**
  * What the field handed over: the heading over the notes, the name of the way back to the
  * text, and how a marker introduces itself to a screen reader. Anything unreadable leaves
  * them empty rather than breaking the editor.
@@ -855,6 +863,13 @@ export default () => {
                     key: new PluginKey('arteFootnotes'),
 
                     appendTransaction: (transactions, oldState, newState) => {
+                        // Another person's change arrives with their editor's own fix in it:
+                        // the notes it added or took away are part of what was shared. Fixing
+                        // it again here would be the same note added twice, by two people.
+                        if (transactions.some(fromSharedDocument)) {
+                            return null
+                        }
+
                         // Something written after the list - in the gap below it - moves it
                         // off the end without touching a marker or a note.
                         const moved = oldState.doc.lastChild?.type.name === LIST && newState.doc.lastChild?.type.name !== LIST

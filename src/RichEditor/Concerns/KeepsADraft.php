@@ -41,6 +41,13 @@ trait KeepsADraft
 
     public function hasAutosave(): bool
     {
+        // A draft of a shared document is a copy of everybody's work as it stood on this
+        // screen, and restoring it would put that copy back over what the others wrote since.
+        // The shared document is already what survives a lost reply.
+        if ($this->isCollaborative()) {
+            return false;
+        }
+
         return (bool) ($this->evaluate($this->hasAutosave) ?? config('filament-advanced-rich-editor.autosave.enabled') ?? true);
     }
 
