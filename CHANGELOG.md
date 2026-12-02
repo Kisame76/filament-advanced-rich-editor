@@ -99,6 +99,12 @@ All notable changes to `filament-advanced-rich-editor` will be documented in thi
 
 ### Fixed
 
+- `toMarkdown()` wrote a table as its cells, each a paragraph of its own. It writes the pipe
+  table GitHub-flavoured Markdown reads now: an empty header row where the table has none,
+  merged cells taken apart so every cell stays in its column, each cell on one line with its
+  `|` escaped. `fromMarkdown()` drops an empty header row again, so a table makes the trip
+  without gaining one
+
 - A field with a feature switched off opened a stored document that used it as an empty
   editor, and the first keystroke made the empty document what a save would store - a
   glossary in a field without definition lists, say, which `fromMarkdown()` writes whenever

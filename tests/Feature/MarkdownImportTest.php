@@ -194,6 +194,21 @@ it('reads what github-flavoured markdown adds on top', function (): void {
         ->and(importedHtml('https://example.test'))->toContain('href="https://example.test"');
 });
 
+it('drops the empty header row a table without one is written with', function (): void {
+    // Markdown has no table without a header, so a table that has none - `toMarkdown()`'s,
+    // and every other converter's - is written with an empty one. Kept, it would come back
+    // as a blank row above the data.
+    $html = importedHtml("|  |  |\n|---|---|\n| a | b |\n| c | d |");
+
+    expect($html)->not->toContain('<th')
+        ->and(substr_count($html, '<tr'))->toBe(2);
+});
+
+it('keeps a header row that has anything in it', function (): void {
+    expect(importedHtml("| a |  |\n|---|---|\n| 1 | 2 |"))->toContain('<th')
+        ->and(importedHtml("|  |  |\n|---|---|"))->toContain('<th');
+});
+
 it('has nothing to read in an empty string', function (): void {
     // The mirror of `toMarkdown()` answering an empty record with an empty string. An empty
     // paragraph rather than an empty `content` array, because that is what Filament's own

@@ -22,6 +22,8 @@ use Kisame76\FilamentAdvancedRichEditor\RichEditor\Markdown\FootnoteMarkdown;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Markdown\ImportedMarkup;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Markdown\LooseText;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Markdown\PageBreakConverter;
+use Kisame76\FilamentAdvancedRichEditor\RichEditor\Markdown\TableConverter;
+use Kisame76\FilamentAdvancedRichEditor\RichEditor\Markdown\TableGrid;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Markdown\TaskItemConverter;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Marks\FontFamily;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Marks\FontSize;
@@ -812,12 +814,14 @@ class AdvancedRichContentRenderer extends RichContentRenderer
             $converter->getEnvironment()->addConverter(new FileCardConverter);
             $converter->getEnvironment()->addConverter(new DescriptionListConverter);
             $converter->getEnvironment()->addConverter(new PageBreakConverter);
+            $converter->getEnvironment()->addConverter(new TableConverter);
 
             // Footnotes around the converter rather than through it: `[^1]` needs a bracket
             // the converter would escape, and the notes belong at the very end of the text
-            // rather than wherever the list happened to be.
+            // rather than wherever the list happened to be. Tables squared off before
+            // either, because a merged cell has to be undone with the whole table in view.
             return (new FootnoteMarkdown)->convert(
-                $this->toUnsafeHtml(),
+                (new TableGrid)->apply($this->toUnsafeHtml()),
                 static fn (string $html): string => trim($converter->convert($html)),
             );
         });

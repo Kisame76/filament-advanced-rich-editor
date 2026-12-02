@@ -5276,6 +5276,28 @@ Bank
 : The side of a river.
 ```
 
+**Tables stay tables.** Out of the box the converter has no spelling for one, so every cell
+came out as a paragraph of its own. A table is written as the pipe table GitHub-flavoured
+Markdown reads — which is what reading it back in understands — with three things done to
+fit the editor's tables into it:
+
+- **A table without a header row gets an empty one.** A Markdown table has to start with a
+  header, and promoting the first row of data would print it as a heading it never was.
+  Reading it back in drops the empty row again.
+- **Merged cells are taken apart.** Markdown cannot merge cells, and a merged cell written as
+  it stands is one cell short in its row, so everything to the right of it moves a column
+  left. The text stays where the merged cell started, and the places it reached over are
+  empty cells.
+- **A cell is one line.** Its paragraphs, line breaks and list items run on with a space
+  between them, and a `|` in its text is written `\|` — or what `table_pipe_escape` says,
+  the option the library's own table converter reads.
+
+```
+| Model | Length |
+|---|---|
+| SB 30 | 3 m |
+```
+
 **Footnotes keep their place.** A marker becomes `[^1]` where it stood and the notes are
 written at the very end, numbered in order, a second paragraph of a note indented under it:
 
@@ -5310,7 +5332,9 @@ anybody wants it for.
 The parser is `Str::markdown()`, so **nothing has to be installed** — `league/commonmark`
 comes with the framework, unlike the converter the export needs. It is the
 GitHub-flavoured one, which brings tables, strikethrough, bare urls and `- [x]` along with
-it. Tables in particular need no permission from the toolbar.
+it. Tables in particular need no permission from the toolbar. A header row with nothing in
+it — what the export writes for a table without one — is dropped, so a table does not come
+back a blank row longer each time it makes the trip.
 
 Markdown says more than any rich text schema can hold, and each of those things arrives
 looking like content. Five decisions cover them, and the first four are not preferences:

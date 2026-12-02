@@ -32,7 +32,7 @@ class ImportedMarkup
         // either way. The XPath below reads the parsed DOM and cannot tell the two apart;
         // only this line could, and a fast path that decides what the slow path would have
         // found is not a fast path.
-        if (! str_contains($html, 'checkbox') && ! str_contains($html, 'footnote') && ! str_contains($html, '<dd') && ! str_contains($html, '<dt')) {
+        if (! str_contains($html, 'checkbox') && ! str_contains($html, 'footnote') && ! str_contains($html, '<dd') && ! str_contains($html, '<dt') && ! str_contains($html, '<thead')) {
             return $html;
         }
 
@@ -60,6 +60,7 @@ class ImportedMarkup
         $this->tickBoxes($xpath);
         $this->footnotes($xpath, $root);
         $this->unwrapDefinitionParagraphs($xpath);
+        $this->dropEmptyHeaders($xpath);
 
         $rendered = '';
 
@@ -330,6 +331,40 @@ class ImportedMarkup
             }
 
             $part->removeChild($paragraph);
+        }
+    }
+
+    /**
+     * A table's header row taken out again when there is nothing in it.
+     *
+     * Markdown has no table without a header, so one that has none is written with an empty
+     * one - by `toMarkdown()`, and by most converters before it. Kept, it would come back as
+     * a blank row above the data, one more each time the document makes the trip. A header
+     * with anything in it stays, and so does one that is all the table has: a table is at
+     * least a row.
+     */
+    protected function dropEmptyHeaders(DOMXPath $xpath): void
+    {
+        $headers = $xpath->query('//table/thead');
+
+        if ($headers === false) {
+            return;
+        }
+
+        foreach (iterator_to_array($headers) as $header) {
+            if (! $header instanceof DOMElement || ! $header->parentNode instanceof DOMElement) {
+                continue;
+            }
+
+            // Text, or an element that is not part of the grid - a picture, say.
+            $filled = $xpath->query('.//*[not(self::tr or self::th or self::td)]', $header);
+            $rows = $xpath->query('./tbody/tr | ./tr', $header->parentNode);
+
+            if (trim($header->textContent) !== '' || $filled === false || $filled->length > 0 || $rows === false || $rows->length === 0) {
+                continue;
+            }
+
+            $header->parentNode->removeChild($header);
         }
     }
 
