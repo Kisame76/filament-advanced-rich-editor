@@ -138,7 +138,7 @@ trait AttachesFiles
     {
         return $this->spatieMediaLibraryPlugin
             ?->recordUsing(fn (): mixed => $this->getRecord())
-            ->ownerUsing(fn (): string => $this->getName())
+            ->ownerUsing(fn (): string => $this->getStoredAttributePath()[0])
             ->uploadsToUsing(fn (): mixed => $this->getMediaLibraryUploadTarget());
     }
 
@@ -312,6 +312,10 @@ trait AttachesFiles
      * that was legitimately in the document before this edit has to be recognised as such, or
      * the first save of an untouched record would be refused as tampering.
      *
+     * A field stored inside a column - one translation of `content`, say - reads its own part
+     * of that column, as Filament's does; the column is never asked for an attribute named
+     * after the field, which a strict model refuses outright.
+     *
      * @return array<string>
      */
     public function getOriginalFileAttachmentPaths(): array
@@ -322,9 +326,11 @@ trait AttachesFiles
             return [];
         }
 
-        $attribute = $this->getName();
+        [$attribute, $path] = $this->getStoredAttributePath();
 
-        $originalContent = $record->getOriginal($attribute, $record->getAttribute($attribute));
+        $originalContent = ($path === null)
+            ? $record->getOriginal($attribute, $record->getAttribute($attribute))
+            : data_get($record->getOriginal($attribute), $path);
 
         if (blank($originalContent)) {
             return [];
@@ -372,8 +378,8 @@ trait AttachesFiles
      * `HasRichContent`. Any file attachment provider that needs a persisted record - the
      * Spatie one does, because media is attached to a saved model - reaches this method
      * on every create page, so a plain model would fatal with "Call to a member function
-     * getName() on null" the first time an image is uploaded. The field's own name is the
-     * correct fallback, since that is the attribute the state came from.
+     * getName() on null" the first time an image is uploaded. The attribute the field is
+     * stored in is the correct fallback; see `getStoredAttributeKey()`.
      *
      * `$record` is guarded as well: the parent assumes `saveRelationships()` never runs
      * without one.
@@ -394,14 +400,68 @@ trait AttachesFiles
 
         $fileAttachmentIds = $this->resolveFileAttachmentIds();
 
-        $record->setAttribute(
-            $this->getContentAttribute()?->getName() ?? $this->getName(),
-            $this->getState(),
-        );
+        $record->setAttribute($this->getStoredAttributeKey(), $this->getState());
         $record->save();
 
         $fileAttachmentProvider->cleanUpFileAttachments(exceptIds: $fileAttachmentIds);
 
         $this->discardPendingUploads();
+    }
+
+    /**
+     * The model attribute this field is stored in, and where inside it - null for a field that
+     * has the column to itself.
+     *
+     * A field is usually named after its column, but not always. `TranslatableTabs` of
+     * janczakb/filament-flex-fields clones one editor per locale and names each `content.en`,
+     * `content.de`, while the attribute is `content`, a JSON column with every locale in it; an
+     * editor in a repeater item is named `body` and stored in the repeater's column. Taking the
+     * name for the attribute wrote a new record to a column `content.en`, and kept the sweep from
+     * ever finding the column it has to leave out.
+     *
+     * So the attribute is read off the state path below the model's own schema, which is how
+     * Filament resolves it for its own tamper check: the form's `data` is not part of it, the
+     * column is the first segment, and a repeater with a relationship of its own starts a new
+     * model.
+     *
+     * @return array{0: string, 1: string|null}
+     */
+    protected function getStoredAttributePath(): array
+    {
+        $statePath = (string) $this->getStatePath();
+        $modelStatePath = $this->getModelRootContainer()->getStatePath();
+
+        if (filled($modelStatePath)) {
+            $statePath = (string) str($statePath)->after("{$modelStatePath}.");
+        }
+
+        $segments = explode('.', $statePath, 2);
+
+        return [$segments[0], $segments[1] ?? null];
+    }
+
+    /**
+     * The key `saveFileAttachmentsToRecord()` writes the state to.
+     *
+     * The column itself where the field has it to itself. A part of one is written through
+     * Laravel's JSON path, `content->en`, so the other locales in the column stay as they are.
+     *
+     * Not inside a repeater, though: an item lives under a key of its own on the page and under
+     * its position in the column, so the path on the page is not a path in the column. Such a
+     * field keeps writing to its name, as it always has.
+     */
+    protected function getStoredAttributeKey(): string
+    {
+        [$attribute, $path] = $this->getStoredAttributePath();
+
+        if ($path === null) {
+            return $this->getContentAttribute()?->getName() ?? $attribute;
+        }
+
+        if ($this->getParentRepeater() !== null) {
+            return $this->getName();
+        }
+
+        return $attribute.'->'.str_replace('.', '->', $path);
     }
 }

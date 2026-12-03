@@ -2,6 +2,21 @@
 
 All notable changes to `filament-advanced-rich-editor` will be documented in this file.
 
+## Unreleased
+
+### Fixed
+
+- A field stored inside a JSON column rather than in a column of its own - one translation of
+  a translated attribute, `content.en`, the way `TranslatableTabs` of
+  janczakb/filament-flex-fields builds one editor per locale - took its name for the model
+  attribute. With `->spatieMediaLibrary()` a create page then failed writing to a column `en`;
+  the sweep never deleted a picture taken out of the text; and the attachments the record held
+  before the edit were never found, which a model refusing missing attributes turned into an
+  exception. The field now reads its attribute off its state path, as Filament does: a new
+  record gets its translation written through `content->en`, and a picture is deleted once no
+  translation shows it any more. An editor in a repeater item is swept against the whole
+  repeater the same way. A field with a column of its own is unchanged
+
 ## 1.12.0 - 2026-12-02
 
 ### Added

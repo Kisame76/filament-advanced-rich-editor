@@ -3192,6 +3192,14 @@ before, and in what the page is about to save, for what they are taking in this 
 Filament sweeps before it writes the record. A picture is deleted only once nothing there
 mentions it any more. Until then it stays, at the cost of a file.
 
+The same holds for editors that share **one column**. A translated attribute keeps every locale
+in one JSON column, and a field per locale - `content.en`, `content.de`, the way
+`TranslatableTabs` of janczakb/filament-flex-fields builds them - is stored in `content`, not in
+a column of its own. The editor in each item of a repeater is stored in the repeater's column.
+The sweep reads the attribute off the field's state path, so a picture taken out of the English
+text is deleted only once the German one does not show it either; a picture uploaded in one
+locale belongs to the attribute, and any of its editors may let it go.
+
 Beyond that, **a picture is deleted by whoever owns it.** The sweep only ever considers
 attachments *this field* uploaded to *this record* — media it did not put there is never
 touched, so an image picked from a shared pool is not a candidate in the first place. But if

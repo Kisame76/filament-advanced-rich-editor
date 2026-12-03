@@ -101,10 +101,12 @@ class SpatieMediaLibraryFileAttachmentProvider implements FileAttachmentProvider
     }
 
     /**
-     * The field injects `fn () => $component->getName()` here: the name of the attribute the
-     * editor writes to, which is what makes an attachment belong to one editor rather than to
-     * the record as a whole. It is the name and not the state path on purpose - the same
-     * content edited through a second form is still the same content.
+     * The field injects the model attribute it is stored in here, which is what makes an
+     * attachment belong to one editor rather than to the record as a whole. It is the attribute
+     * and not the form's state path on purpose - the same content edited through a second form
+     * is still the same content - and not the field's name either: every translation of
+     * `content` and every item of a repeater is stored in one column, and the sweep has to
+     * leave that column out to find what the others still show. See `getContentBesides()`.
      */
     public function ownerUsing(?Closure $callback): static
     {
@@ -467,7 +469,9 @@ class SpatieMediaLibraryFileAttachmentProvider implements FileAttachmentProvider
      * much can only keep a file too many.
      *
      * This field's own column is left out: the record still holds the version being replaced,
-     * which shows every picture the edit removed.
+     * which shows every picture the edit removed. Where the column holds more than this field -
+     * every translation of `content`, every item of a repeater - the rest of it is still read,
+     * from the page, in the state it is about to be saved in.
      *
      * @return array<string>
      */
