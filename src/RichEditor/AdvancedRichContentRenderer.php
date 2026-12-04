@@ -109,6 +109,18 @@ class AdvancedRichContentRenderer extends RichContentRenderer
 
     protected bool $hasLightbox = false;
 
+    /**
+     * Whether a card the browser can show opens in a new tab, or null while the render was
+     * never asked and the config answers.
+     */
+    protected ?bool $opensFileCards = null;
+
+    /**
+     * Whether an opened card shows the file when the pointer rests on it, or null for the
+     * config's answer.
+     */
+    protected ?bool $previewsFileCards = null;
+
     protected ?CodeHighlighter $codeHighlighter = null;
 
     /**
@@ -346,6 +358,80 @@ class AdvancedRichContentRenderer extends RichContentRenderer
     }
 
     /**
+     * Opens a document card in a new tab instead of saving it, where the browser can show the
+     * file, with a download button beside it that still saves it under its name.
+     *
+     * A decision about the page rather than the document, so it changes `toHtml()` and nothing
+     * else: what a save stores, `toMarkdown()`, `toText()` and both exports are what they were,
+     * and a card stored years ago is opened without anything being done to it. Which files
+     * open is `file_cards.types` in the config - pdf unless a project says otherwise - and the
+     * address decides, not the name a writer gave the card.
+     *
+     * `$preview` shows the file over the page while the pointer rests on its card, for this
+     * project's own files only. It needs a script on the page: `<x-arte-content
+     * open-file-cards>` and the entry bring it along; a page rendering through this class
+     * itself puts `<x-arte-file-preview />` on it. Null leaves both to the config.
+     */
+    public function openFileCards(bool $condition = true, ?bool $preview = null): static
+    {
+        $this->opensFileCards = $condition;
+        $this->previewsFileCards = $preview;
+
+        return $this;
+    }
+
+    public function opensFileCards(): bool
+    {
+        return $this->opensFileCards ?? (bool) config('filament-advanced-rich-editor.file_cards.open', false);
+    }
+
+    /**
+     * Whether a card on this render can be previewed - which is also whether the page needs
+     * the script that does it.
+     */
+    public function previewsFileCards(): bool
+    {
+        return $this->opensFileCards()
+            && ($this->previewsFileCards ?? (bool) config('filament-advanced-rich-editor.file_cards.preview', true));
+    }
+
+    /**
+     * The endings that open rather than save.
+     *
+     * @return array<int, string>
+     */
+    public function getOpenableFileTypes(): array
+    {
+        $types = config('filament-advanced-rich-editor.file_cards.types', ['pdf']);
+
+        return array_values(array_unique(array_map(
+            static fn (mixed $type): string => Str::lower(ltrim(trim((string) $type), '.')),
+            is_array($types) ? $types : [],
+        )));
+    }
+
+    /**
+     * What `toHtml()` does to the cards, as one value - the part of the page a cache has to
+     * tell apart, labels and all.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function fileCardSettings(): ?array
+    {
+        if (! $this->opensFileCards()) {
+            return null;
+        }
+
+        return [
+            'types' => $this->getOpenableFileTypes(),
+            'preview' => $this->previewsFileCards(),
+            'hosts' => OpenFileCards::ownHosts(),
+            // The labels on the two links are written in the language of the page.
+            'locale' => app()->getLocale(),
+        ];
+    }
+
+    /**
      * Colours the code blocks.
      *
      * A single theme by default, because that needs no stylesheet of yours. Passing a pair
@@ -483,6 +569,7 @@ class AdvancedRichContentRenderer extends RichContentRenderer
             'styles' => $this->styles,
             'linkAttributes' => $this->hasLinkAttributes,
             'lightbox' => $this->hasLightbox,
+            'fileCards' => $this->fileCardSettings(),
             'code' => $this->codeThemes,
             'disk' => $this->fileAttachmentsDiskName,
             'visibility' => $this->fileAttachmentsVisibility,
@@ -936,9 +1023,15 @@ class AdvancedRichContentRenderer extends RichContentRenderer
         // `toUnsafeHtml()`, and from 5.11 on it renders the document a second way of its own.
         // Every pass this package adds lives in `toUnsafeHtml()`, so a caption, a column width
         // or a plugin's markup reached the page on 5.10 and quietly stopped on 5.11.
-        return $this->remember('html', function (): string {
+        $fileCards = $this->fileCardSettings();
+
+        // A page whose cards open is a page of its own, in its own language: the variant says
+        // so, which also keeps it apart under a cache key a project chose by hand.
+        $variant = $fileCards === null ? 'html' : 'html.files.'.Fingerprint::of($fileCards);
+
+        return $this->remember($variant, function () use ($fileCards): string {
             if (! static::keepsCustomBlocksFromTheSanitiser()) {
-                return Str::sanitizeHtml($this->toUnsafeHtml());
+                return $this->openFileCardsIn(Str::sanitizeHtml($this->toUnsafeHtml()), $fileCards);
             }
 
             // What 5.11 does, around this package's passes rather than instead of them: each
@@ -955,8 +1048,32 @@ class AdvancedRichContentRenderer extends RichContentRenderer
                 $this->customBlockHtml = null;
             }
 
-            return strtr($html, $blocks);
+            // Before the blocks come back, so a card a block draws for itself is the block's.
+            return strtr($this->openFileCardsIn($html, $fileCards), $blocks);
         });
+    }
+
+    /**
+     * The cards on a sanitised page, opened where this render was told to.
+     *
+     * After the sanitiser and not before it, which is what lets the two links carry what the
+     * sanitiser would take off: an `aria-label`, a drawn icon, `download` on a project that
+     * turned `link.sanitizer` off. Nothing a document says reaches the page this way - every
+     * value is read off a card the sanitiser already let through, and escaped again.
+     *
+     * @param  array<string, mixed>|null  $settings
+     */
+    protected function openFileCardsIn(string $html, ?array $settings): string
+    {
+        if ($settings === null) {
+            return $html;
+        }
+
+        return (new OpenFileCards(
+            types: $settings['types'],
+            preview: $settings['preview'],
+            hosts: $settings['hosts'],
+        ))->apply($html);
     }
 
     /**

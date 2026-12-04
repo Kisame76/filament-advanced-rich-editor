@@ -220,4 +220,57 @@ describe('reading a card back', () => {
         expect(rule.tag).toBe('a[download]')
         expect(rule.priority).toBeGreaterThan(50)
     })
+
+    it('reads a card a page opened as the one card it was', () => {
+        // Copied off a page whose cards open and pasted in: a frame holding two links. Read by
+        // its frame, it is one card with its name, its size and its id - not a link beside a
+        // card. The card is a leaf, so nothing inside the frame is read a second time.
+        window.FilamentRichEditor = {
+            tiptap: { core: { Node: { create: (definition) => definition }, mergeAttributes: Object.assign } },
+        }
+
+        document.body.innerHTML = `<span class="fi-arte-file fi-arte-file-openable" data-type="file" data-id="q3-id"><a class="fi-arte-file-open" href="/storage/q3.pdf" target="_blank" rel="noopener noreferrer"><span class="fi-arte-file-kind">PDF</span> <span class="fi-arte-file-text"><span class="fi-arte-file-name">Bericht Q3.pdf</span> <span class="fi-arte-file-size">1,2 MB</span></span><span class="fi-arte-file-hint"> (opens in a new tab)</span></a><a class="fi-arte-file-download" href="/storage/q3.pdf" download="Bericht Q3.pdf" aria-label="Download Bericht Q3.pdf"></a></span>`
+
+        const frame = document.body.firstElementChild
+        const extension = fileCardExtension()
+        const rule = extension.parseHTML().find((candidate) => candidate.tag === 'span[data-type="file"]')
+        const attributes = extension.addAttributes()
+
+        expect(rule?.priority).toBeGreaterThan(50)
+        expect(rule.getAttrs(frame)).toBeNull()
+        expect(attributes.src.parseHTML(frame)).toBe('/storage/q3.pdf')
+        expect(attributes.name.parseHTML(frame)).toBe('Bericht Q3.pdf')
+        expect(attributes.size.parseHTML(frame)).toBe('1,2 MB')
+        expect(attributes.id.parseHTML(frame)).toBe('q3-id')
+
+        document.body.innerHTML = ''
+    })
+
+    it('takes the name a frame saves its file under where it has no name of its own', () => {
+        window.FilamentRichEditor = {
+            tiptap: { core: { Node: { create: (definition) => definition }, mergeAttributes: Object.assign } },
+        }
+
+        document.body.innerHTML = '<span data-type="file"><a href="/storage/q3.pdf">PDF</a><a href="/storage/q3.pdf" download="Bericht Q3.pdf"></a></span>'
+
+        expect(fileCardExtension().addAttributes().name.parseHTML(document.body.firstElementChild)).toBe('Bericht Q3.pdf')
+
+        document.body.innerHTML = ''
+    })
+
+    it('leaves a frame with no address to fetch alone', () => {
+        window.FilamentRichEditor = {
+            tiptap: { core: { Node: { create: (definition) => definition }, mergeAttributes: Object.assign } },
+        }
+
+        document.body.innerHTML = '<span data-type="file"><a href="javascript:alert(1)">PDF</a></span>'
+
+        const rule = fileCardExtension()
+            .parseHTML()
+            .find((candidate) => candidate.tag === 'span[data-type="file"]')
+
+        expect(rule.getAttrs(document.body.firstElementChild)).toBe(false)
+
+        document.body.innerHTML = ''
+    })
 })

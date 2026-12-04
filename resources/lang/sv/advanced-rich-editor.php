@@ -167,6 +167,7 @@ return [
         'file' => [
             'label' => 'Fil',
             'replace' => 'Ersätt fil',
+            'open' => 'Öppna fil',
             'download' => 'Ladda ner fil',
             'delete' => 'Ta bort',
         ],
@@ -625,6 +626,12 @@ return [
     ],
     'lightbox' => [
         'close' => 'Stäng',
+    ],
+    'file_card' => [
+        'new_tab' => '(öppnas i en ny flik)',
+        'download' => 'Ladda ner :name',
+        'download_title' => 'Ladda ner',
+        'preview' => 'Förhandsvisning av :name',
     ],
     'pdf' => [
         'table_of_contents' => 'Innehåll',

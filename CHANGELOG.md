@@ -4,6 +4,21 @@ All notable changes to `filament-advanced-rich-editor` will be documented in thi
 
 ## Unreleased
 
+### Added
+
+- Document cards can open the file instead of saving it. `->openFileCards()` on the renderer
+  and on `AdvancedRichEntry`, `open-file-cards` on `<x-arte-content>`, or `file_cards.open` in
+  the config makes a card whose file the browser can show (`file_cards.types`, pdf by default,
+  read off the address rather than the name) open it in a new tab, with a button beside it that
+  still saves it under the card's name. Resting the pointer on such a card shows the file over
+  the page after a moment - only for this application's own files, never on a touch screen,
+  and without taking the focus; `<x-arte-file-preview />` brings the script to a page that
+  renders by itself. Only the page changes: stored documents, the Markdown and both exports
+  stay as they were, and an opened card pasted back into an editor is the one card it was.
+  Off by default
+- **Open** on the bar over a selected card, between Replace and Download, shows the file in a
+  new tab
+
 ### Fixed
 
 - A field stored inside a JSON column rather than in a column of its own - one translation of

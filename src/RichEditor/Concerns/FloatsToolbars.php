@@ -76,6 +76,9 @@ trait FloatsToolbars
 
         $toolbars['file'] = [
             ...($hasBrowser ? ['fileReplace'] : []),
+            // A card's own, between the two every bar has: a document is the one thing here a
+            // browser may show rather than only save.
+            'fileOpen',
             'fileDownload',
             'fileDelete',
         ];

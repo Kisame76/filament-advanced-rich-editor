@@ -167,6 +167,7 @@ return [
         'file' => [
             'label' => 'Soubor',
             'replace' => 'Nahradit soubor',
+            'open' => 'Otevřít soubor',
             'download' => 'Stáhnout soubor',
             'delete' => 'Odstranit',
         ],
@@ -625,6 +626,12 @@ return [
     ],
     'lightbox' => [
         'close' => 'Zavřít',
+    ],
+    'file_card' => [
+        'new_tab' => '(otevře se na nové kartě)',
+        'download' => 'Stáhnout :name',
+        'download_title' => 'Stáhnout',
+        'preview' => 'Náhled souboru :name',
     ],
     'pdf' => [
         'table_of_contents' => 'Obsah',

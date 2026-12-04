@@ -167,6 +167,7 @@ return [
         'file' => [
             'label' => 'Arquivo',
             'replace' => 'Substituir arquivo',
+            'open' => 'Abrir arquivo',
             'download' => 'Baixar arquivo',
             'delete' => 'Remover',
         ],
@@ -625,6 +626,12 @@ return [
     ],
     'lightbox' => [
         'close' => 'Fechar',
+    ],
+    'file_card' => [
+        'new_tab' => '(abre em uma nova aba)',
+        'download' => 'Baixar :name',
+        'download_title' => 'Baixar',
+        'preview' => 'Pré-visualização de :name',
     ],
     'pdf' => [
         'table_of_contents' => 'Sumário',

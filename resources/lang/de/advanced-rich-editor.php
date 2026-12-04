@@ -155,6 +155,7 @@ return [
         'file' => [
             'label' => 'Datei',
             'replace' => 'Datei ersetzen',
+            'open' => 'Datei öffnen',
             'download' => 'Datei herunterladen',
             'delete' => 'Entfernen',
         ],
@@ -600,6 +601,12 @@ return [
     ],
     'lightbox' => [
         'close' => 'Schließen',
+    ],
+    'file_card' => [
+        'new_tab' => '(öffnet in einem neuen Tab)',
+        'download' => ':name herunterladen',
+        'download_title' => 'Herunterladen',
+        'preview' => 'Vorschau von :name',
     ],
     'pdf' => [
         'table_of_contents' => 'Inhalt',

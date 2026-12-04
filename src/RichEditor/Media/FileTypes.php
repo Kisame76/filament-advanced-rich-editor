@@ -111,7 +111,7 @@ class FileTypes
      * first - `/files/report.pdf?v=2` is a pdf, and reading the ending off the whole string
      * would call it a `pdf?v=2`.
      */
-    protected static function extensionOf(?string $name): string
+    public static function extensionOf(?string $name): string
     {
         if (! is_string($name)) {
             return '';

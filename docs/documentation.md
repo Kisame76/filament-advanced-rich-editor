@@ -2885,8 +2885,13 @@ a bar or in [`more`](#the-more-menu) to give it one.
 
 **A card goes back to the browser.** Click one and a bar appears over it: **Replace** opens the
 browser on the documents with this card's file already picked, and whatever is chosen takes the
-card's place rather than landing beside it; **Remove** takes the card out. A field with no pool
-behind it offers only Remove, because its browser button would open Filament's picture dialog.
+card's place rather than landing beside it; **Open** shows the file in a new tab; **Download**
+saves it under the card's name; **Remove** takes the card out. A field with no pool behind it
+offers no Replace, because its browser button would open Filament's picture dialog.
+
+**On the page a card saves its file**, because `download` is what makes it a card — a pdf the
+browser would gladly show lands in the downloads folder. To have it open instead, with a button
+beside it that still saves, see [Cards that open instead of saving](#cards-that-open-instead-of-saving).
 
 **What is taken, and what never is.** A document is taken when its ending is on the list and
 its content agrees with that ending — a page sent as `report.pdf` is refused, while a
@@ -5937,6 +5942,7 @@ The props follow the renderer:
     visibility="private"
     :cache="3600"
     lightbox                      {{-- pictures open large; brings its script along --}}
+    open-file-cards               {{-- a pdf card opens in a new tab; brings the preview along --}}
 />
 ```
 
@@ -5985,6 +5991,91 @@ well have a lightbox of its own. Worth knowing:
   `.fi-arte-lightbox-dialog`, the link around a picture `.fi-arte-lightbox`. The stylesheet is
   a file rather than styles the script writes, so a strict Content-Security-Policy is fine.
 
+#### Cards that open instead of saving
+
+A document card is an `<a download>`, so a click saves the file — even a pdf the browser could
+show. `open-file-cards` on the component, `->openFileCards()` on the renderer or on
+`AdvancedRichEntry`, or `file_cards.open` in the config for every page makes a card whose file
+the browser can show open it in a new tab instead, with a small button beside it that saves it
+under the card's name as before:
+
+```blade
+<x-arte-content :content="$article->content" open-file-cards />
+```
+
+```php
+AdvancedRichEntry::make('content')->openFileCards()
+
+AdvancedRichEntry::make('content')->openFileCards(preview: false)
+```
+
+```php
+'file_cards' => [
+    'open' => true,
+    'types' => ['pdf'],      // the endings that open; everything else keeps saving
+    'preview' => true,       // the file over the page while the pointer rests on its card
+    'hosts' => [],           // a bucket or a CDN a preview may load from
+],
+```
+
+**Only the page changes.** Nothing is stored differently and nothing has to be migrated: a card
+saved years ago opens the day this is turned on. What a save writes, `toMarkdown()`, `toText()`,
+the PDF and the Word export stay exactly what they were — an export made from a renderer that
+was told to open cards still prints the card as one link. A page copied and pasted back into an
+editor comes back as the one card it was.
+
+**Which cards open** is read off the card's address, never off its name, which is text anybody
+can write: `/storage/q3.pdf?v=2` opens, a card named `Report.pdf` that points at a `.docx` does
+not. Every other card — a spreadsheet, an archive, a Word file — keeps saving when it is
+clicked, and gets no second button.
+
+**The preview.** With the pointer resting on an opened card for a moment, the file appears over
+the page, about 420 by 560 pixels, under the card or above it where there is no room, and
+smaller in a small window. It stays while the pointer moves into it, so the file can be
+scrolled, and goes once the pointer has left both, on Escape, or on a click anywhere. A
+pointer that only passes loads nothing, and a phone or a tablet never shows one: a tap opens
+the tab. It never takes the focus and is not in the tab order; the card already is the way to
+the file.
+
+It is only offered for this application's own files — a card with an attachment id, a path on
+this site, or a host listed in `file_cards.hosts` — because it loads the file without a click,
+and a hover should not send a reader's address to somebody else's server. Those cards open on a
+click and are never previewed.
+
+The preview needs a script on the page. The component and the entry bring it along, once a page
+and only where there is a card to preview; a page rendering through the renderer itself adds one
+tag:
+
+```blade
+{!! AdvancedRichContentRenderer::make($article->content)->openFileCards()->toHtml() !!}
+
+<x-arte-file-preview />
+```
+
+**What the server has to allow.** The preview is the file in a frame, so:
+
+- the file has to be sent **inline**: no `Content-Disposition: attachment`. Storage you upload
+  to with that header set — or a download route that adds it — shows an empty frame and saves
+  the file instead;
+- the file's response must not forbid framing: no `X-Frame-Options: DENY`, no
+  `Content-Security-Policy: frame-ancestors 'none'` (`SAMEORIGIN` is fine for files on your own
+  host);
+- the **page's** own Content-Security-Policy has to allow the file's host in `frame-src` (or
+  `child-src`) — a bucket or a CDN included.
+
+**Saving under the card's name works for files on your own host.** A browser honours `download`
+only for a file on the same origin as the page. A file on a signed S3 address or a CDN is opened
+by the download button too, and saved under the address's name if it is saved at all. This is
+not new — it is what the card has always done there — and the remedy is the storage's:
+S3 names a file with `ResponseContentDisposition` on the signed address, or a route of your own
+streams it with `Content-Disposition: attachment; filename=…`.
+
+**Restyling.** The frame is `.fi-arte-file.fi-arte-file-openable`, the link that opens
+`.fi-arte-file-open`, the button that saves `.fi-arte-file-download`, and the preview
+`.fi-arte-file-preview`. Both links are named for a screen reader — the card says it opens in a
+new tab, the button says what it saves — in the language of the page, which is also why a
+cached render is kept per language.
+
 ### On a view page
 
 ```php
@@ -5993,6 +6084,7 @@ use Kisame76\FilamentAdvancedRichEditor\Infolists\Components\AdvancedRichEntry;
 AdvancedRichEntry::make('content')
     ->anchorHeadings()
     ->highlightCode()
+    ->openFileCards()            // a pdf card opens in a new tab, with a preview on hover
     ->columnSpanFull()
 ```
 

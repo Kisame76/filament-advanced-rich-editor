@@ -11,3 +11,7 @@
 @if ($lightboxAssets)
     <x-arte-lightbox />
 @endif
+
+@if ($filePreviewAssets)
+    <x-arte-file-preview />
+@endif

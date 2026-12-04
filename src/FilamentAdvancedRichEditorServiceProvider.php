@@ -17,6 +17,7 @@ use Kisame76\FilamentAdvancedRichEditor\RichEditor\Links\ReferrerPolicySanitizer
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Media\MediaKinds;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\RenderLedger;
 use Kisame76\FilamentAdvancedRichEditor\View\Components\Content;
+use Kisame76\FilamentAdvancedRichEditor\View\Components\FilePreview;
 use Kisame76\FilamentAdvancedRichEditor\View\Components\Lightbox;
 
 use function Livewire\on;
@@ -39,7 +40,7 @@ class FilamentAdvancedRichEditorServiceProvider extends PackageServiceProvider
             ->hasCommands([MediaCoversCommand::class, DiagnoseCommand::class])
             // `<x-arte-content :content="$post->body" />`. The prefix is the one the CSS
             // classes already use, so a project only ever learns the one abbreviation.
-            ->hasViewComponents('arte', Content::class, Lightbox::class);
+            ->hasViewComponents('arte', Content::class, Lightbox::class, FilePreview::class);
     }
 
     public function packageBooted(): void
@@ -65,6 +66,13 @@ class FilamentAdvancedRichEditorServiceProvider extends PackageServiceProvider
                 Css::make('filament-advanced-rich-editor-lightbox', __DIR__.'/../resources/dist/filament-advanced-rich-editor-lightbox.css')
                     ->loadedOnRequest(),
                 Js::make('advanced-rich-editor/lightbox', __DIR__.'/../resources/dist/js/lightbox.js')
+                    ->module()
+                    ->loadedOnRequest(),
+
+                // The file over the page while the pointer rests on a card that opens. On a page
+                // through `<x-arte-file-preview />`, in the panel through the entry's own
+                // `x-load-js` - in both only where a card can be previewed.
+                Js::make('advanced-rich-editor/file-preview', __DIR__.'/../resources/dist/js/file-preview.js')
                     ->module()
                     ->loadedOnRequest(),
 

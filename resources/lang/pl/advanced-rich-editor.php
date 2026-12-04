@@ -167,6 +167,7 @@ return [
         'file' => [
             'label' => 'Plik',
             'replace' => 'Zastąp plik',
+            'open' => 'Otwórz plik',
             'download' => 'Pobierz plik',
             'delete' => 'Usuń',
         ],
@@ -625,6 +626,12 @@ return [
     ],
     'lightbox' => [
         'close' => 'Zamknij',
+    ],
+    'file_card' => [
+        'new_tab' => '(otwiera się w nowej karcie)',
+        'download' => 'Pobierz :name',
+        'download_title' => 'Pobierz',
+        'preview' => 'Podgląd pliku :name',
     ],
     'pdf' => [
         'table_of_contents' => 'Spis treści',

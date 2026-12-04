@@ -167,6 +167,7 @@ return [
         'file' => [
             'label' => 'Bestand',
             'replace' => 'Bestand vervangen',
+            'open' => 'Bestand openen',
             'download' => 'Bestand downloaden',
             'delete' => 'Verwijderen',
         ],
@@ -625,6 +626,12 @@ return [
     ],
     'lightbox' => [
         'close' => 'Sluiten',
+    ],
+    'file_card' => [
+        'new_tab' => '(opent in een nieuw tabblad)',
+        'download' => ':name downloaden',
+        'download_title' => 'Downloaden',
+        'preview' => 'Voorbeeld van :name',
     ],
     'pdf' => [
         'table_of_contents' => 'Inhoud',

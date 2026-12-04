@@ -35,15 +35,25 @@ beforeEach(function (): void {
 it('lets a card be downloaded as well as replaced', function (): void {
     $download = $this->editor->getTools()['fileDownload'] ?? null;
 
-    expect($this->editor->getFloatingToolbars()['file'] ?? null)->toBe(['fileReplace', 'fileDownload', 'fileDelete'])
+    expect($this->editor->getFloatingToolbars()['file'] ?? null)->toBe(['fileReplace', 'fileOpen', 'fileDownload', 'fileDelete'])
         ->and($download?->getJsHandler())->toContain("getAttributes('file')")
         // Saved under the card's own name - `Quartalsbericht Q3.pdf` - rather than under
         // whatever the storage path happens to end in.
         ->and($download?->getJsHandler())->toContain('attributes.name');
 });
 
+it('lets a card be opened in a new tab from its bar', function (): void {
+    $open = $this->editor->getTools()['fileOpen'] ?? null;
+
+    expect($open?->getJsHandler())->toContain("getAttributes('file')")
+        ->and($open?->getJsHandler())->toContain("'_blank'")
+        ->and($open?->getJsHandler())->toContain('noopener')
+        // Opened, not saved: the bar's Download is the button that saves.
+        ->and($open?->getJsHandler())->not->toContain('download');
+});
+
 it('keeps Download on a card where there is no library to go back to', function (): void {
-    expect(editor()->getFloatingToolbars()['file'] ?? null)->toBe(['fileDownload', 'fileDelete']);
+    expect(editor()->getFloatingToolbars()['file'] ?? null)->toBe(['fileOpen', 'fileDownload', 'fileDelete']);
 });
 
 it('lets a picture be replaced from its own bar', function (): void {
