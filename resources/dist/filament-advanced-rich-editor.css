@@ -2567,6 +2567,39 @@ body.fi-arte-fullscreen-lock {
     --fi-arte-file-bg: rgb(52 52 56);
 }
 
+/*
+ * A card on a view page whose cards open (`OpenFileCards`): the frame keeps the hover above,
+ * and the two links inside it say they are links. The button that saves is quieter than the
+ * card until it is pointed at; both show where the keyboard is. On a page without this
+ * stylesheet the browser's own focus ring and pointer do the same.
+ */
+.fi-arte-file-open,
+.fi-arte-file-download {
+    cursor: pointer;
+}
+
+.fi-arte-file-download {
+    opacity: 0.65;
+    transition: opacity 75ms ease, background-color 75ms ease;
+}
+
+.fi-arte-file-download:hover,
+.fi-arte-file-download:focus-visible {
+    opacity: 1;
+    background-color: rgb(228 228 231);
+}
+
+.fi-arte-file-download:hover:where(.dark, .dark *),
+.fi-arte-file-download:focus-visible:where(.dark, .dark *) {
+    background-color: rgb(63 63 70);
+}
+
+.fi-arte-file-open:focus-visible,
+.fi-arte-file-download:focus-visible {
+    outline: 2px solid var(--primary-500, rgb(59 130 246));
+    outline-offset: 2px;
+}
+
 /* The selected block reads as selected, the way the embed card and an image do. */
 .fi-arte-file.ProseMirror-selectednode {
     outline: 2px solid var(--fi-arte-file-selected, rgb(59 130 246));

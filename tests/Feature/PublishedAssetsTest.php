@@ -58,6 +58,12 @@ const STYLE_HOOKS = [
     'fi-arte-file-text',
     'fi-arte-file-name',
     'fi-arte-file-size',
+    // A card on a page whose cards open (`OpenFileCards`), for the same reason: the frame and
+    // the read-out hint carry their shape inline, and the preview is drawn by the script
+    // through its style, since the page it opens on may have no stylesheet of this package's.
+    'fi-arte-file-openable',
+    'fi-arte-file-hint',
+    'fi-arte-file-preview',
     // The parts of a link card, for the same reason: the card carries its shape inline,
     // written by `Nodes/LinkPreview` and mirrored in `link-preview.js`.
     'fi-arte-link-preview-title',

@@ -33,6 +33,8 @@ class Content extends Component
      * @param  array<int, mixed>|null  $mentions  mention providers, for documents that hold mentions
      * @param  bool|int  $cache  true for the configured lifetime, or a number of seconds
      * @param  bool  $lightbox  pictures open large when clicked; brings the script along
+     * @param  bool|null  $openFileCards  document cards the browser can show open in a new tab; null follows the config
+     * @param  bool|null  $fileCardPreview  an opened card shows its file on hover, and brings the script along; null follows the config
      */
     public function __construct(
         public string|array|null $content = null,
@@ -48,19 +50,25 @@ class Content extends Component
         public ?string $visibility = null,
         public bool|int $cache = false,
         public bool $lightbox = false,
+        public ?bool $openFileCards = null,
+        public ?bool $fileCardPreview = null,
     ) {}
 
     public function render(): View
     {
         $renderer = $this->buildRenderer();
 
+        $html = $renderer->toHtml();
+
         return view('filament-advanced-rich-editor::components.content', [
-            'html' => $renderer->toHtml(),
+            'html' => $html,
             'element' => $this->element(),
             // Asked of the renderer rather than of the prop, so one handed in already told
             // brings its script along too. Named apart from the prop, which as a public
             // property would be handed to the view under its own name and win.
             'lightboxAssets' => $renderer->hasLightbox(),
+            // Only where a card on this page can be previewed: the script does nothing else.
+            'filePreviewAssets' => $renderer->previewsFileCards() && str_contains($html, 'data-arte-file-preview'),
         ]);
     }
 
@@ -110,6 +118,10 @@ class Content extends Component
 
         if ($this->lightbox) {
             $renderer->lightbox();
+        }
+
+        if ($this->openFileCards !== null || $this->fileCardPreview !== null) {
+            $renderer->openFileCards($this->openFileCards ?? $renderer->opensFileCards(), $this->fileCardPreview);
         }
 
         return $renderer;

@@ -2,6 +2,36 @@
 
 All notable changes to `filament-advanced-rich-editor` will be documented in this file.
 
+## 1.13.0 - 2026-12-04
+
+### Added
+
+- Document cards can open the file instead of saving it. `->openFileCards()` on the renderer
+  and on `AdvancedRichEntry`, `open-file-cards` on `<x-arte-content>`, or `file_cards.open` in
+  the config makes a card whose file the browser can show (`file_cards.types`, pdf by default,
+  read off the address rather than the name) open it in a new tab, with a button beside it that
+  still saves it under the card's name. Resting the pointer on such a card shows the file over
+  the page after a moment - only for this application's own files, never on a touch screen,
+  and without taking the focus; `<x-arte-file-preview />` brings the script to a page that
+  renders by itself. Only the page changes: stored documents, the Markdown and both exports
+  stay as they were, and an opened card pasted back into an editor is the one card it was.
+  Off by default
+- **Open** on the bar over a selected card, between Replace and Download, shows the file in a
+  new tab
+
+### Fixed
+
+- A field stored inside a JSON column rather than in a column of its own - one translation of
+  a translated attribute, `content.en`, the way `TranslatableTabs` of
+  janczakb/filament-flex-fields builds one editor per locale - took its name for the model
+  attribute. With `->spatieMediaLibrary()` a create page then failed writing to a column `en`;
+  the sweep never deleted a picture taken out of the text; and the attachments the record held
+  before the edit were never found, which a model refusing missing attributes turned into an
+  exception. The field now reads its attribute off its state path, as Filament does: a new
+  record gets its translation written through `content->en`, and a picture is deleted once no
+  translation shows it any more. An editor in a repeater item is swept against the whole
+  repeater the same way. A field with a column of its own is unchanged
+
 ## 1.12.0 - 2026-12-02
 
 ### Added

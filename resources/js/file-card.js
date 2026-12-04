@@ -205,6 +205,19 @@ export const fileToolbarVisibility =
         (editor.isFocused === true ||
             element?.contains(element.ownerDocument?.activeElement) === true)
 
+/**
+ * The element carrying an attribute: the card itself where it is the link, else the first link
+ * inside it carrying one - where an opened card keeps its address and the name it is saved
+ * under. Mirrors `FileCard::linkOf`.
+ */
+const linkOf = (element, attribute) => {
+    if (element?.hasAttribute?.(attribute)) {
+        return element
+    }
+
+    return element?.querySelector?.(`a[${attribute}]`) ?? null
+}
+
 /** The text of the one child carrying a class, or null. Mirrors `FileCard::textOf`. */
 const textOf = (element, className) => {
     const span = element?.querySelector?.(`span.${className}`)
@@ -246,14 +259,14 @@ export default () => {
             return {
                 src: {
                     default: null,
-                    parseHTML: (element) => fileSrc(element.getAttribute('href')),
+                    parseHTML: (element) => fileSrc(linkOf(element, 'href')?.getAttribute('href')),
                     renderHTML: () => ({}),
                 },
                 name: {
                     default: null,
                     parseHTML: (element) =>
                         textOf(element, 'fi-arte-file-name') ||
-                        element.getAttribute('download')?.trim() ||
+                        linkOf(element, 'download')?.getAttribute('download')?.trim() ||
                         // What the link said. A hand-written `<a download>Handbuch</a>`
                         // names the file, and only a card without a name span gets here -
                         // so this never reads a card's own three spans back as one name.
@@ -293,6 +306,18 @@ export default () => {
                     priority: 60,
                     getAttrs: (element) =>
                         fileSrc(element.getAttribute('href')) === null ? false : null,
+                },
+                {
+                    // A card as a page draws it where cards open: a frame holding the link
+                    // that opens the file and the one that saves it. Pasted back in, it is the
+                    // one card it was - and the card is a leaf, so nothing inside the frame is
+                    // read again. Mirrors the second rule in `FileCard::parseHTML()`.
+                    tag: 'span[data-type="file"]',
+                    priority: 60,
+                    getAttrs: (element) =>
+                        fileSrc(linkOf(element, 'href')?.getAttribute('href')) === null
+                            ? false
+                            : null,
                 },
             ]
         },

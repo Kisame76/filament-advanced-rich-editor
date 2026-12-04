@@ -8,10 +8,14 @@ use Closure;
 use Filament\Infolists\Components\Entry;
 use Filament\Support\Components\Attributes\ExposedLivewireMethod;
 use Filament\Support\Components\Contracts\HasEmbeddedView;
+use Filament\Support\Facades\FilamentAsset;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Js;
+use Kisame76\FilamentAdvancedRichEditor\RichEditor\AdvancedRichContentRenderer;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Concerns\RendersRichContent;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\DocumentTasks;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\TickableTasks;
+use Kisame76\FilamentAdvancedRichEditor\View\Components\FilePreview;
 
 /**
  * A stored document on a view page, rendered rather than escaped.
@@ -33,11 +37,17 @@ class AdvancedRichEntry extends Entry implements HasEmbeddedView
 
     protected ?Closure $afterTaskToggled = null;
 
+    protected bool|Closure|null $opensFileCards = null;
+
+    protected bool|Closure|null $previewsFileCards = null;
+
     public function toEmbeddedHtml(): string
     {
         $state = $this->getState();
 
-        $html = blank($state) ? '' : $this->getRichContentRenderer($state)->toHtml();
+        $renderer = blank($state) ? null : $this->configureFileCards($this->getRichContentRenderer($state));
+
+        $html = $renderer?->toHtml() ?? '';
 
         // After the sanitiser, deliberately: what this writes is a `wire:click`, and the
         // sanitiser's allow list would take it straight off again.
@@ -53,6 +63,15 @@ class AdvancedRichEntry extends Entry implements HasEmbeddedView
 
         $attributes = $this->getExtraAttributeBag()
             ->class(['fi-arte-entry', 'fi-prose']);
+
+        // The preview's script, loaded by Filament as the entry reaches the page, and only for
+        // an entry that has a card to preview. Once a page, however many entries ask.
+        if (($renderer?->previewsFileCards() ?? false) && str_contains($html, 'data-arte-file-preview')) {
+            $attributes = $attributes->merge([
+                'x-load-js' => '['.Js::from(FilamentAsset::getScriptSrc('advanced-rich-editor/file-preview', FilePreview::PACKAGE))->toHtml().']',
+                'data-js-as-module' => 'true',
+            ]);
+        }
 
         if (blank($html)) {
             $placeholder = $this->getPlaceholder();
@@ -77,6 +96,34 @@ class AdvancedRichEntry extends Entry implements HasEmbeddedView
         </div>
 
         <?php return $this->wrapEmbeddedHtml(ob_get_clean());
+    }
+
+    /**
+     * Opens a document card in a new tab instead of saving it, where the browser can show the
+     * file, with a download button beside it - and shows the file while the pointer rests on
+     * the card unless `$preview` says not to. Unset, both follow `file_cards` in the config.
+     * See `AdvancedRichContentRenderer::openFileCards()`.
+     */
+    public function openFileCards(bool|Closure $condition = true, bool|Closure|null $preview = null): static
+    {
+        $this->opensFileCards = $condition;
+        $this->previewsFileCards = $preview;
+
+        return $this;
+    }
+
+    protected function configureFileCards(AdvancedRichContentRenderer $renderer): AdvancedRichContentRenderer
+    {
+        if ($this->opensFileCards === null) {
+            return $renderer;
+        }
+
+        $preview = $this->evaluate($this->previewsFileCards);
+
+        return $renderer->openFileCards(
+            (bool) $this->evaluate($this->opensFileCards),
+            $preview === null ? null : (bool) $preview,
+        );
     }
 
     /**

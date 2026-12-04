@@ -481,7 +481,12 @@ abstract class RichEditorExport
             timeout: (int) config('filament-advanced-rich-editor.pdf.images.timeout', 10),
         );
 
-        return (new PdfMarkup($images, $this->baseUrl))->apply($this->renderer->toHtml());
+        // A copy with its cards left as cards. Opening one in a new tab is something a page
+        // does; a printed card has no tab, and a renderer a project hands over is the one its
+        // pages use, so it may well have been told to.
+        $renderer = (clone $this->renderer)->openFileCards(false);
+
+        return (new PdfMarkup($images, $this->baseUrl))->apply($renderer->toHtml());
     }
 
     public function getLanguage(): string

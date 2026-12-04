@@ -167,6 +167,7 @@ return [
         'file' => [
             'label' => 'File',
             'replace' => 'Replace file',
+            'open' => 'Open file',
             'download' => 'Download file',
             'delete' => 'Remove',
         ],
@@ -627,6 +628,13 @@ return [
     // The box a picture opens in on the page, when the renderer is asked for one.
     'lightbox' => [
         'close' => 'Close',
+    ],
+    // The two links of a document card on a page whose cards open, and the preview.
+    'file_card' => [
+        'new_tab' => '(opens in a new tab)',
+        'download' => 'Download :name',
+        'download_title' => 'Download',
+        'preview' => 'Preview of :name',
     ],
     // The heading over the list of parts in a combined PDF.
     'pdf' => [

@@ -20,6 +20,28 @@ use Illuminate\Support\Js;
  */
 class MediaDownload
 {
+    /**
+     * The Open button on the bar over a card: the file in a new tab, the way a reader opens it
+     * on a page whose cards open. What the browser does with it there is the browser's - a pdf
+     * it shows, a spreadsheet it saves.
+     */
+    public static function opener(string $node): string
+    {
+        $node = Js::from($node)->toHtml();
+
+        return <<<JS
+            (() => {
+                const source = \$getEditor()?.getAttributes({$node})?.src
+
+                if (! source) {
+                    return
+                }
+
+                window.open(source, '_blank', 'noopener')
+            })()
+            JS;
+    }
+
     public static function handler(string $node): string
     {
         $node = Js::from($node)->toHtml();

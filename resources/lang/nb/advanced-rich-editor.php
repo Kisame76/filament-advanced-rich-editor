@@ -167,6 +167,7 @@ return [
         'file' => [
             'label' => 'Fil',
             'replace' => 'Erstatt fil',
+            'open' => 'Åpne fil',
             'download' => 'Last ned fil',
             'delete' => 'Fjern',
         ],
@@ -624,6 +625,12 @@ return [
     ],
     'lightbox' => [
         'close' => 'Lukk',
+    ],
+    'file_card' => [
+        'new_tab' => '(åpnes i en ny fane)',
+        'download' => 'Last ned :name',
+        'download_title' => 'Last ned',
+        'preview' => 'Forhåndsvisning av :name',
     ],
     'pdf' => [
         'table_of_contents' => 'Innhold',

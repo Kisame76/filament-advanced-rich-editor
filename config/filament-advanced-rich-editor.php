@@ -1552,6 +1552,41 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Document cards on a page
+    |--------------------------------------------------------------------------
+    | A card saves its file when it is clicked, because that is what `download` on a link
+    | does - a pdf the browser would gladly show lands in the downloads folder instead.
+    | 'open' makes a card whose file the browser can show open it in a new tab, with a
+    | button beside it that still saves it under the card's name. Off by default, because
+    | it changes what a click on every rendered card does.
+    |
+    | Only the page changes: what a save stores, the Markdown and both exports stay as they
+    | are, and a card stored before this was turned on opens all the same. Per render:
+    | `->openFileCards()` on the renderer and on `AdvancedRichEntry`, `open-file-cards` on
+    | `<x-arte-content>`.
+    |
+    |   'types'    the endings that open rather than save, read off the card's address and
+    |              never off its name. Everything else keeps saving.
+    |   'preview'  shows the file over the page while the pointer rests on its card, after a
+    |              moment, on screens that have a pointer. Only for this application's own
+    |              files: a card with an attachment id, a path on this site, or one of the
+    |              'hosts' below. The server has to send the file inline and let it be framed,
+    |              and the page's `frame-src` has to allow the host - see the docs.
+    |   'hosts'    hosts besides this application's that a preview may load from, such as
+    |              the bucket or the CDN a disk hands out addresses on.
+    */
+    'file_cards' => [
+        'open' => false,
+
+        'types' => ['pdf'],
+
+        'preview' => true,
+
+        'hosts' => [],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Media library
     |--------------------------------------------------------------------------
     | The 'mediaBrowser' button — the one on the shipped bar — opens a browser of the
@@ -1919,6 +1954,7 @@ return [
 
         // The bars over a selected document card, film or sound, and embed.
         'file_replace' => 'heroicon-o-arrow-path',
+        'file_open' => 'heroicon-o-arrow-top-right-on-square',
         'file_download' => 'heroicon-o-arrow-down-tray',
         'file_delete' => 'heroicon-o-trash',
         'media_replace' => 'heroicon-o-arrow-path',

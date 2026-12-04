@@ -408,6 +408,20 @@ describe('blocks', function (): void {
 
         expect(docxXml($docx)->query('//w:hyperlink//w:t[.="report.pdf (88 KB)"]')->length)->toBe(1);
     });
+
+    it('writes the same card where cards open on a page', function (): void {
+        // Opening in a new tab is the page's; a document has no tab, and the card stays one
+        // link rather than becoming the two a page draws.
+        config()->set('filament-advanced-rich-editor.file_cards.open', true);
+
+        $docx = RichEditorDocx::fromRenderer(
+            AdvancedRichContentRenderer::make('<p><a data-type="file" href="https://site.test/storage/report.pdf" download="report.pdf"><span class="fi-arte-file-kind">PDF</span><span class="fi-arte-file-name">report.pdf</span><span class="fi-arte-file-size">88 KB</span></a></p>')
+                ->openFileCards(),
+        )->toString();
+
+        expect(docxXml($docx)->query('//w:hyperlink//w:t[.="report.pdf (88 KB)"]')->length)->toBe(1)
+            ->and(docxXml($docx)->query('//w:hyperlink')->length)->toBe(1);
+    });
 });
 
 describe('around the content', function (): void {

@@ -218,6 +218,7 @@ class Icons
             // uses for swapping one file for another, and the tray and the bin the picture
             // bar already uses - one drawing per action, whatever it acts on.
             'file_replace' => 'heroicon-o-arrow-path',
+            'file_open' => 'heroicon-o-arrow-top-right-on-square',
             'file_download' => 'heroicon-o-arrow-down-tray',
             'file_delete' => 'heroicon-o-trash',
             'media_replace' => 'heroicon-o-arrow-path',

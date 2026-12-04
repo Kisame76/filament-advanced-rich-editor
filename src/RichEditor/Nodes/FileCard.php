@@ -167,9 +167,7 @@ class FileCard extends Node
         return [
             'src' => [
                 'default' => null,
-                'parseHTML' => static fn ($DOMNode): ?string => $DOMNode instanceof DOMElement
-                    ? MediaUrl::src($DOMNode->getAttribute('href'))
-                    : null,
+                'parseHTML' => static fn ($DOMNode): ?string => MediaUrl::src(static::linkOf($DOMNode, 'href')?->getAttribute('href')),
             ],
             'name' => [
                 'default' => null,
@@ -210,7 +208,43 @@ class FileCard extends Node
                         ? null
                         : false,
             ],
+            [
+                // A card as a page draws it where cards open (`OpenFileCards`): a frame holding
+                // the link that opens the file and the one that saves it. Copied off the page and
+                // pasted back, or written into a column by a script, it is the one card it was -
+                // read here, by its frame, before either link is read as a card or a link of its
+                // own.
+                'tag' => 'span[data-type="file"]',
+                'priority' => 60,
+                'getAttrs' => static fn ($DOMNode) => MediaUrl::src(static::linkOf($DOMNode, 'href')?->getAttribute('href')) !== null
+                    ? null
+                    : false,
+            ],
         ];
+    }
+
+    /**
+     * The element carrying an attribute: the card itself where it is the link, else the first
+     * link inside it carrying one - which is where an opened card keeps its address and the
+     * name it is saved under.
+     */
+    protected static function linkOf(mixed $DOMNode, string $attribute): ?DOMElement
+    {
+        if (! ($DOMNode instanceof DOMElement)) {
+            return null;
+        }
+
+        if ($DOMNode->hasAttribute($attribute)) {
+            return $DOMNode;
+        }
+
+        foreach ($DOMNode->getElementsByTagName('a') as $link) {
+            if ($link->hasAttribute($attribute)) {
+                return $link;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -345,7 +379,7 @@ class FileCard extends Node
      * this package wrote last; `download` is what a hand-written link carries; and an
      * address is what is left when neither exists.
      */
-    protected static function name(mixed $DOMNode): ?string
+    public static function name(mixed $DOMNode): ?string
     {
         if (! ($DOMNode instanceof DOMElement)) {
             return null;
@@ -357,7 +391,7 @@ class FileCard extends Node
             return $written;
         }
 
-        $download = trim($DOMNode->getAttribute('download'));
+        $download = trim(static::linkOf($DOMNode, 'download')?->getAttribute('download') ?? '');
 
         if ($download !== '') {
             return $download;
@@ -378,7 +412,7 @@ class FileCard extends Node
     /**
      * The name a card ends up wearing, with an address as the last resort.
      */
-    protected static function filename(mixed $name, string $src): string
+    public static function filename(mixed $name, string $src): string
     {
         if (is_string($name) && trim($name) !== '') {
             return trim($name);

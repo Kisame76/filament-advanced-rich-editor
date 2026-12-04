@@ -89,6 +89,13 @@ class FileCardPlugin implements RichContentPlugin
                 )
                 ->activeStyling(false),
 
+            // The file in a new tab, the way a reader opens it where cards open on the page.
+            RichEditorTool::make('fileOpen')
+                ->label(__('filament-advanced-rich-editor::advanced-rich-editor.tools.file.open'))
+                ->jsHandler(MediaDownload::opener('file'))
+                ->activeStyling(false)
+                ->icon(Icons::get('file_open')),
+
             // Saved under the card's own name, which is the one a reader's download gets too.
             RichEditorTool::make('fileDownload')
                 ->label(__('filament-advanced-rich-editor::advanced-rich-editor.tools.file.download'))
