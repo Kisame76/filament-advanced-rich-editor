@@ -168,6 +168,8 @@ it('reads an opened card back as the one card it was', function (): void {
 });
 
 it('keeps the Markdown what it was', function (): void {
+    requires('league/html-to-markdown');
+
     $html = ($this->card)();
 
     expect(AdvancedRichContentRenderer::make($html)->openFileCards()->toMarkdown())

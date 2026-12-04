@@ -946,9 +946,8 @@ class DiskMediaSource implements FindsCopies, MediaSource, ReplacesMedia
 
             return $callback($temporary);
         } finally {
-            if (is_resource($stream)) {
-                @fclose($stream);
-            }
+            // Still open: the callback is handed the copy's path, never the stream.
+            @fclose($stream);
 
             if (is_file($temporary)) {
                 @unlink($temporary);
