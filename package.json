@@ -11,7 +11,7 @@
     "lint:fix": "biome lint --write"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
+    "@biomejs/biome": "2.6.9",
     "@hocuspocus/provider": "4.9.0",
     "@tiptap/y-tiptap": "3.3.1",
     "esbuild": "0.28.2",
