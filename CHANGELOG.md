@@ -2,6 +2,24 @@
 
 All notable changes to `filament-advanced-rich-editor` will be documented in this file.
 
+## 1.13.1 - 2026-12-07
+
+### Fixed
+
+- The stylesheet no longer reads inline styles inside a `:has()`. The three rules that float or
+  centre a picture inside the editor asked
+  `:has(> [data-resize-wrapper] img[style*='float: left'])`, and since the stylesheet loads on
+  every page of the panel, every inline style written anywhere on one - a dragged Kanban card,
+  a dropdown placing itself, a tooltip - went through Chrome's `:has()` invalidation. One
+  application measured a recalculation of the whole document per write, and dragging that
+  stalled for over a second. The editor now marks the picture's box `data-float="left"`,
+  `"right"` or `"center"` as a decoration, and the rules match that. The attribute lives in the
+  editor only: stored and rendered markup is unchanged
+- The documentation and the media library provider no longer say that
+  `spatie/laravel-medialibrary`'s cleanup commands tidy a shared library. `media-library:clean`
+  removes files without a media row and stale conversions and reads no content; the
+  documentation now shows how an application sweeps a shared library itself
+
 ## 1.13.0 - 2026-12-04
 
 ### Added

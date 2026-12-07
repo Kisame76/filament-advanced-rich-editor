@@ -3178,8 +3178,33 @@ of a document leaves the file where it is.
 
 The two mistakes are not comparable. A file kept too long costs disk space, is visible in the
 library, and can be removed whenever you decide; a file deleted too early costs somebody else's
-content and cannot be undone. Tidy a shared library deliberately — `spatie/laravel-medialibrary`
-ships cleanup commands that can see the whole picture, which this sweep cannot.
+content and cannot be undone.
+
+Tidy a shared library deliberately, from the application: it is the one place that knows which
+models and columns hold rich content. `spatie/laravel-medialibrary` will not do it for you —
+`media-library:clean` removes files that have no media row, conversions that are no longer
+defined and, with `--delete-orphaned`, media whose model is gone. It reads no content, so to it
+a picture no document mentions any more is a picture in use. Read every column that holds rich
+content as plain text and keep each file whose uuid turns up there: a uuid is thirty-six random
+characters, the same in stored HTML and in a JSON document, and turns up nowhere by accident.
+That is how the sweep reads a record too.
+
+```php
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
+
+// The raw columns: a cast or a translatable attribute would hand back one locale only.
+$content = collect([
+    Article::query()->toBase()->pluck('content'),
+    Page::query()->toBase()->pluck('body'),
+])->flatten()->filter()->implode("\n");
+
+Media::query()
+    ->where('collection_name', 'rich-editor')       // the pool the browser lists
+    ->where('created_at', '<', now()->subDay())     // a fresh upload may sit in an unsaved form
+    ->lazyById()
+    ->reject(fn (Media $media): bool => str_contains($content, $media->uuid))
+    ->each(fn (Media $media) => $media->delete());
+```
 
 Automatic clean-up comes back the moment nothing else can be holding the id:
 
