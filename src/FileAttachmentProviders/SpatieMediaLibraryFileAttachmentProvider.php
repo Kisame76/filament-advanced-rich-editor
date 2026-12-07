@@ -507,8 +507,12 @@ class SpatieMediaLibraryFileAttachmentProvider implements FileAttachmentProvider
      *
      * The two outcomes are not comparable. A file kept too long costs disk space, is visible in
      * the library, and can be deleted deliberately at any time; a file deleted too early costs
-     * somebody else's content and cannot be undone. So a shared library is swept by hand, or by
-     * `spatie/laravel-medialibrary`'s own cleanup commands, which can see the whole picture.
+     * somebody else's content and cannot be undone. So a shared library is swept by the
+     * application, which is the one place that knows which models and columns hold rich
+     * content. `spatie/laravel-medialibrary` does not do it either: `media-library:clean`
+     * removes files without a media row, conversions no longer defined and, when asked, media
+     * whose model is gone. It reads no content, so to it a picture no document mentions any
+     * more is a picture in use.
      *
      * `->mediaLibraryScope('record')` narrows the pool back to this record and turns automatic
      * sweeping on again, as does switching the browser off: with nothing wider than the record

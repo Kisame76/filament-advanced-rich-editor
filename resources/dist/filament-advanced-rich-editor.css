@@ -1838,28 +1838,33 @@ body.fi-arte-fullscreen-lock {
  * draws an image through a resize node view: the picture sits in a resize wrapper, and
  * that wrapper sits in an `inline-flex` box which is the thing the paragraph actually
  * lays out. Floating either of the inner two moves nothing, so the outer one is floated.
- * The node view marks that box `data-resize-container`, and `:has(> [data-resize-wrapper]
- * …)` picks out the ones whose picture was floated.
+ * The node view marks that box `data-resize-container`, and the image float extension
+ * puts the placement on it as `data-float` - `left`, `right` or `center` - as a
+ * decoration, which lives in the editor only and is never stored.
  *
- * The attribute in front of the `:has()` is what keeps these rules cheap, not what makes
- * them match. Without it a rule is tried against every element on the page on every style
- * recalculation, and a page of editors recalculates constantly while it starts - see
- * `SelectorCostTest`.
- *
- * Matched on the style the extension wrote rather than on a class: a class would have to
- * survive the sanitiser to be worth writing, and this one never leaves the editor.
+ * Matched on that attribute and on nothing inside the box. These rules used to ask
+ * `:has(> [data-resize-wrapper] img[style*='float: left'])`, and a `style` read inside a
+ * `:has()` concerns every page this stylesheet loads on, not only the editor: every inline
+ * style written anywhere - a sortable list moving a card, a floating menu placing itself,
+ * an animation frame - is a change to an attribute the `:has()` reads, and has to go
+ * through the browser's `:has()` invalidation. One application measured that in Chrome
+ * 156 as a recalculation of the whole document per write, 5 ms on a page of 1,550
+ * elements and 100 ms on one of 17,500, with the attribute in front of the `:has()`
+ * making no difference. It did not reproduce in the lab, but an attribute on the box
+ * itself keeps inline styles out of the question altogether, and `SelectorCostTest` keeps
+ * `[style` out of every `:has()`.
  *
  * The gap is drawn here too, from the property the field writes the configured value onto.
  * The stored markup carries its own copy, written in PHP - which is the half a save
  * renders from, and the only half a page ever sees.
  */
-.fi-arte [data-resize-container]:has(> [data-resize-wrapper] img[style*='float: left']) {
+.fi-arte [data-resize-container][data-float='left'] {
     float: left;
     margin-inline-end: var(--fi-arte-image-float-gap, 1rem);
     margin-block-end: var(--fi-arte-image-float-gap, 1rem);
 }
 
-.fi-arte [data-resize-container]:has(> [data-resize-wrapper] img[style*='float: right']) {
+.fi-arte [data-resize-container][data-float='right'] {
     float: right;
     margin-inline-start: var(--fi-arte-image-float-gap, 1rem);
     margin-block-end: var(--fi-arte-image-float-gap, 1rem);
@@ -1871,7 +1876,7 @@ body.fi-arte-fullscreen-lock {
  * `fit-content` is what keeps that block the width of the picture rather than the width of
  * the line - without it the automatic margins have nothing to share out.
  */
-.fi-arte [data-resize-container]:has(> [data-resize-wrapper] img[style*='margin-inline: auto']) {
+.fi-arte [data-resize-container][data-float='center'] {
     /*
      * `!important` on this one line, and it is load-bearing: the node view writes
      * `display: inline-flex` as an inline style on this element, which no ordinary rule
