@@ -1986,6 +1986,12 @@ return [
     |
     | An id already in the stored markup is kept as it is - something out there may link
     | to it - and counted, so nothing generated afterwards collides with it.
+    |
+    | 'sanitizer' lets the `id` of an anchor through the application's HTML sanitiser, which
+    | Filament 5.12.5 set to drop every `id`. Only in this package's own render, only on
+    | headings, links and footnotes, and only an id usable as a fragment. Off, the sanitiser
+    | is left alone: the page then carries no ids, and a table of contents, a footnote or an
+    | in-page link no longer jumps anywhere.
     */
     'anchors' => [
         'levels' => [2, 3],
@@ -1993,6 +1999,7 @@ return [
         'symbol' => '#',
         'class' => 'fi-arte-anchor',
         'language' => null,
+        'sanitizer' => true,
     ],
 
     /*

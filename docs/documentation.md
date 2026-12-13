@@ -3432,7 +3432,8 @@ list across — rather than rebinding `Tiptap\Marks\Link` in the container, whic
 change every other package's links too.
 
 Everything the dialog writes survives Filament's sanitiser: `rel`, `target`, `hreflang`,
-`referrerpolicy` and `id` all reach the page as written.
+`referrerpolicy` and `id` all reach the page as written — the `id` through
+[`anchors.sanitizer`](#anchors), since Filament 5.12.5 drops it otherwise.
 
 #### Linking to a record instead of typing a URL
 
@@ -5199,9 +5200,35 @@ up in links, so it is set once for the project:
 'anchors' => ['language' => 'de'],
 ```
 
-The `id` attribute survives Filament's sanitiser untouched, so an anchored heading reaches
-the page as written. Anchors are read and written on both sides of the round trip, which is
-what keeps a hand-written one from being dropped the next time the record is saved.
+An anchored heading reaches the page as written. Anchors are read and written on both sides
+of the round trip, which is what keeps a hand-written one from being dropped the next time
+the record is saved.
+
+**On the sanitiser.** Since Filament 5.12.5 the sanitiser drops every `id`: rendered content
+shares the page with Filament and Livewire, and an `id` from it can collide with one the page
+relies on. That would take every anchor off the page — a heading's, a footnote's and its
+marker's, the one the link dialog sets — and with them the table of contents. So this
+package's renderer lets them back, and narrowly:
+
+- in its own render only — `Str::sanitizeHtml()` everywhere else in your application, a
+  `TextColumn::html()` of text a user typed included, keeps dropping ids
+- on `h1`–`h6`, `a`, `sup` and `li`, the elements an anchor sits on, and no other
+- with a value that is usable as a fragment — letters, digits, `-`, `_`, `.` and `:`
+- starting from your application's own sanitiser config, so whatever you allowed or
+  dropped there still holds. A sanitiser you wrote yourself, rather than Symfony's, is used
+  as it is: it has no config to widen, and going round it would be going round whatever it
+  is there to enforce
+
+An id still comes from the content, so on a page where untrusted authors write it can still
+be one the page relies on. To leave the sanitiser alone, at the cost of every in-page link:
+
+```php
+// config/filament-advanced-rich-editor.php
+'anchors' => ['sanitizer' => false],
+```
+
+Pages kept by [`cached()`](#caching-a-render) are not rendered again when this changes; clear
+the store.
 
 ### Table of contents
 
@@ -6390,7 +6417,9 @@ a video embed keep its `<iframe>` — still applies afterwards. Do it while boot
 is resolved once, and an `extend()` after that reaches nothing.
 
 The package widens it twice, and both can be switched off where a project would rather not
-share the change. `embed.sanitizer` lets an embed keep its `<iframe>`, narrowed to the hosts
+share the change. (A third, `anchors.sanitizer`, widens only this package's own render and
+leaves the application's config alone; see [Anchors](#anchors).) `embed.sanitizer` lets an
+embed keep its `<iframe>`, narrowed to the hosts
 the embed services frame from. `link.sanitizer` lets two attributes back onto links that
 Symfony's sanitiser stopped counting as safe in 8.1.12: `download`, which makes a file card
 save its file rather than open it, and `referrerpolicy` from the link dialog — only the
