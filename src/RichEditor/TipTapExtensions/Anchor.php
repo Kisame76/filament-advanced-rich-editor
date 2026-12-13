@@ -19,10 +19,11 @@ use Tiptap\Core\Extension;
  * A global attribute rather than a redefined heading node: Filament's `Heading` keeps its
  * own definition, and the JS half can mirror this with the same mechanism.
  *
- * The value is validated rather than passed through. `id` is on the sanitiser's safe list,
- * so an id with a space in it would reach the page untouched - and `#not valid` is not a
- * fragment any browser will jump to. An unusable id is therefore dropped, which leaves the
- * heading exactly as it would have been without one.
+ * The value is validated rather than passed through. `id` is on Symfony's safe list, so an
+ * id with a space in it would reach the page untouched - and `#not valid` is not a fragment
+ * any browser will jump to. An unusable id is therefore dropped, which leaves the heading
+ * exactly as it would have been without one. Filament 5.12.5 drops every `id` instead;
+ * `AnchorIdSanitizer` lets this one back, with the same check.
  */
 class Anchor extends Extension
 {

@@ -1031,7 +1031,7 @@ class AdvancedRichContentRenderer extends RichContentRenderer
 
         return $this->remember($variant, function () use ($fileCards): string {
             if (! static::keepsCustomBlocksFromTheSanitiser()) {
-                return $this->openFileCardsIn(Str::sanitizeHtml($this->toUnsafeHtml()), $fileCards);
+                return $this->openFileCardsIn(AnchorIdSanitizer::sanitize($this->toUnsafeHtml()), $fileCards);
             }
 
             // What 5.11 does, around this package's passes rather than instead of them: each
@@ -1042,7 +1042,7 @@ class AdvancedRichContentRenderer extends RichContentRenderer
             $this->customBlockHtml = [];
 
             try {
-                $html = Str::sanitizeHtml($this->toUnsafeHtml());
+                $html = AnchorIdSanitizer::sanitize($this->toUnsafeHtml());
                 $blocks = $this->customBlockHtml;
             } finally {
                 $this->customBlockHtml = null;
