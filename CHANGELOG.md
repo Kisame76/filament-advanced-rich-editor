@@ -2,6 +2,21 @@
 
 All notable changes to `filament-advanced-rich-editor` will be documented in this file.
 
+## 1.13.2 - 2026-12-13
+
+### Fixed
+
+- Anchors reach the page again on Filament 5.12.5 and later. Filament's sanitiser now drops
+  every `id`, so a rendered page lost the ids of anchored headings, footnotes and their
+  markers, and the anchor a link can carry - and every table of contents, footnote and
+  in-page link stopped jumping anywhere. PDFs and Word files lost their internal links the
+  same way. The renderer now lets `id` back in its own sanitiser pass only: on `h1`-`h6`,
+  `a`, `sup` and `li`, with a value that is a usable fragment, starting from the
+  application's own sanitiser config. Everything else the application sanitises keeps
+  dropping ids, and a sanitiser the application wrote itself is used as it is. The new
+  `anchors.sanitizer` key turns this off. Pages kept by `cached()` while ids were being
+  dropped keep that markup until the store is cleared
+
 ## 1.13.1 - 2026-12-07
 
 ### Fixed
