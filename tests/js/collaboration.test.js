@@ -1,7 +1,7 @@
 import { Schema } from 'prosemirror-model'
 import * as pmModel from 'prosemirror-model'
 import * as pmState from 'prosemirror-state'
-import { ReplaceStep as RealReplaceStep, Transform } from 'prosemirror-transform'
+import { Mapping as RealMapping, ReplaceStep as RealReplaceStep, Transform } from 'prosemirror-transform'
 import { describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 import { yXmlFragmentToProsemirrorJSON } from '@tiptap/y-tiptap'
@@ -253,6 +253,13 @@ describe('the bundle', () => {
         expect(step instanceof shim.ReplaceStep).toBe(true)
         expect({} instanceof shim.ReplaceStep).toBe(false)
         expect(shim.replaceStep(doc, 1, 3)).toBeInstanceOf(RealReplaceStep)
+
+        // y-tiptap builds a mapping of its own and appends the editor's to it.
+        const mapping = new shim.Mapping()
+        mapping.appendMapping(new Transform(doc).insert(1, schema.text('Oh ')).mapping)
+
+        expect(mapping).toBeInstanceOf(RealMapping)
+        expect(mapping.map(3)).toBe(6)
     })
 
     it('keeps a document that is shared from being replaced from outside it', async () => {
