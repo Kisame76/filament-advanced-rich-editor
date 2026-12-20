@@ -7,15 +7,19 @@
 // `instanceof`. So the build points every import of `prosemirror-transform` here instead.
 //
 // Filament's `Transform` is reachable without being exported: it is the class `Transaction`
-// extends. `ReplaceStep` is not reachable at all, so it is learned from the first step this
-// editor makes, and `instanceof ReplaceStep` asks that class through `Symbol.hasInstance`.
+// extends. Its `Mapping` is too: every transform makes one in its constructor, and an empty
+// transform needs no document to do it. `ReplaceStep` is not reachable at all, so it is
+// learned from the first step this editor makes, and `instanceof ReplaceStep` asks that class
+// through `Symbol.hasInstance`.
 //
-// y-tiptap imports exactly these two names. The build fails when it starts importing more.
+// y-tiptap imports exactly these three names. The build fails when it starts importing more.
 
 const { Transaction } = window.FilamentRichEditor.tiptap.pmState
 const { Slice } = window.FilamentRichEditor.tiptap.pmModel
 
 const Transform = Object.getPrototypeOf(Transaction)
+
+export const Mapping = new Transform(null).mapping.constructor
 
 let replaceStepClass = null
 
