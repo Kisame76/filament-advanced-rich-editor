@@ -9,9 +9,11 @@ includes:
 
 parameters:
     level: 6
-    # `view-string` asks a live View\Factory whether a name exists, and this package's
-    # namespace is registered by a service provider nothing here ever boots. See the file.
-    bootstrapFiles:
+    # Replaces Larastan's own `bootstrap.php` rather than adding to it (the `!`): the file
+    # runs Larastan's under a lock, because PHPStan's forked workers would otherwise all set
+    # up Testbench's skeleton at the same moment. It also registers this package's view
+    # namespace, which `view-string` needs. See the file.
+    bootstrapFiles!:
         - phpstan-bootstrap.php
     paths:
         - src
