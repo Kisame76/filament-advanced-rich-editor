@@ -12,7 +12,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
-    "@hocuspocus/provider": "4.9.0",
+    "@hocuspocus/provider": "4.10.0",
     "@tiptap/y-tiptap": "3.3.1",
     "esbuild": "0.28.2",
     "jsdom": "^31.2.0",
