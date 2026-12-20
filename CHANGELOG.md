@@ -2,6 +2,16 @@
 
 All notable changes to `filament-advanced-rich-editor` will be documented in this file.
 
+## 1.13.3 - 2026-12-20
+
+### Changed
+
+- The collaboration bundle (`resources/dist/js/collaboration.js`) is built with
+  `@tiptap/y-tiptap` 3.3.2 and `@hocuspocus/provider` 4.10.0. y-tiptap now also imports
+  `Mapping` from ProseMirror's transform, and the bundle answers it with the class Filament's
+  editor already runs, as it does for the other two names. Tried against the Hocuspocus 4.9.0
+  server in `examples/collaboration-server`
+
 ## 1.13.2 - 2026-12-13
 
 ### Fixed
