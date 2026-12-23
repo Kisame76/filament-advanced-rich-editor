@@ -44,6 +44,7 @@ class AttachFilesAction
                 if ($node !== null && $node['type'] !== 'image') {
                     // Filed where Filament files its own uploads, so the save finds it.
                     data_set($livewire, "componentFileAttachments.{$component->getStatePath()}.{$id}", $file);
+                    $component->offerUploads();
 
                     $component->runCommands(
                         [EditorCommand::make('insertContent', arguments: [$node])],
@@ -55,6 +56,10 @@ class AttachFilesAction
             }
 
             $action->evaluate($upstream, ['arguments' => $arguments, 'data' => $data]);
+
+            if ($component instanceof AdvancedRichEditor) {
+                $component->offerUploads();
+            }
         });
     }
 }

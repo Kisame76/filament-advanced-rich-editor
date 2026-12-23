@@ -1,0 +1,23 @@
+# The collaboration server as a service of its own. Copy it into the compose file of the
+# application, next to a copy of this directory, or run it by itself:
+#
+#     RICH_EDITOR_COLLABORATION_SECRET=... docker compose up -d --build
+
+services:
+    collaboration:
+        build: .
+        restart: unless-stopped
+        # One, and only one: two would each hold a document of the same name.
+        environment:
+            # The same value the application has in its .env, which is also where Compose
+            # looks for it.
+            RICH_EDITOR_COLLABORATION_SECRET: ${RICH_EDITOR_COLLABORATION_SECRET:?is missing - it has to be the one the application signs with}
+        volumes:
+            - collaboration:/data
+        # For a proxy on this machine. Where the proxy is a container in the same network it
+        # reaches `collaboration:1234` by itself, and these two lines can go.
+        ports:
+            - '127.0.0.1:${RICH_EDITOR_COLLABORATION_PORT:-1234}:1234'
+
+volumes:
+    collaboration:

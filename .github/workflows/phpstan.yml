@@ -25,7 +25,14 @@ jobs:
           coverage: none
 
       - name: Install dependencies
-        run: composer update --prefer-dist --no-interaction --no-progress
+        run: |
+          # Filament requires openspout ^4.23, and since 2026-12-23 an advisory covers all of 4.x
+          # (PKSA-fzw3-cjhk-3239, a crafted ODS or XLSX file exhausts the memory; fixed in 5.16.1
+          # only), so Composer resolves nothing at all. Only this one advisory is let through, on
+          # this runner and for nobody's install; any other still blocks, and the audit still
+          # reports it. Remove this once Filament allows a fixed version.
+          composer config --no-plugins --json policy.advisories.ignore-id '{"PKSA-fzw3-cjhk-3239": {"on-audit": false, "reason": "openspout 4.x has no fixed release"}}'
+          composer update --prefer-dist --no-interaction --no-progress
 
       - name: Run PHPStan
         run: vendor/bin/phpstan analyse --error-format=github --memory-limit=512M

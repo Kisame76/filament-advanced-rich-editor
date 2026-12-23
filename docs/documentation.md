@@ -4554,20 +4554,63 @@ waiting for something that never comes.
 **Saving is what it always was.** Whoever submits the form stores the document everybody is
 looking at: the form's state follows the shared document, so there is nothing to merge on the
 server and nothing new to store. What the server holds is the live document while people have
-it open. The example server keeps it in memory, so when the last person leaves, what nobody
-saved is gone - exactly as it is for one person closing a tab.
+it open, so when the last person leaves, what nobody saved is gone - exactly as it is for one
+person closing a tab.
 
 **The server.** [`examples/collaboration-server`](../examples/collaboration-server) in the
-repository is a small one, a few dozen lines around Hocuspocus:
+repository is a small one, a hundred lines around Hocuspocus:
 
 ```bash
 cd examples/collaboration-server && npm install
 RICH_EDITOR_COLLABORATION_SECRET=... npm start   # PORT=1234, HOST=127.0.0.1
 ```
 
-Put it behind the same TLS proxy as the application and point `collaboration.url` at it
-with `wss://`. Any Hocuspocus server works, as long as its `onAuthenticate` checks the token
-the way `token.mjs` there does.
+Any Hocuspocus server works, as long as its `onAuthenticate` checks the token the way
+`token.mjs` there does.
+
+**With Docker.** The directory has a `Dockerfile` and a `compose.yaml`. Copy it into the
+application, add the service to its compose file, and give both the same secret - Compose
+reads it from the `.env` the application already has:
+
+```yaml
+services:
+    collaboration:
+        build: ./docker/collaboration-server
+        restart: unless-stopped
+        environment:
+            RICH_EDITOR_COLLABORATION_SECRET: ${RICH_EDITOR_COLLABORATION_SECRET:?}
+        volumes:
+            - collaboration:/data
+
+volumes:
+    collaboration:
+```
+
+The browser needs to reach it over TLS, so it goes behind the proxy that already serves the
+application, which has to pass the WebSocket upgrade on. With nginx in the same network, and
+`RICH_EDITOR_COLLABORATION_URL=wss://example.com/collaboration`:
+
+```nginx
+location /collaboration {
+    proxy_pass http://collaboration:1234;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_read_timeout 1h;
+}
+```
+
+**Restarting it.** `COLLABORATION_STORAGE` names a directory, `/data` in the container, that
+carries the open documents through a restart. Without it they come back from the browsers that
+still have them, which is fine until somebody opens the page faster than those reconnect: that
+editor finds the document empty and writes the record into it. The directory is for restarts
+only. A document is deleted from it when its last person leaves, and one a crash left behind
+is not used after five minutes, because by then the record may be newer. While people have
+documents open their unsaved text is in there, readable by the server's user alone.
+
+**Run one of them.** Two servers would each hold a document of the same name, and the people
+on one would not see the people on the other. Hocuspocus has a Redis extension for more than
+one; the example does not use it.
 
 **The token.** The field signs one for every page it renders: the document's name, read-only
 or not, the user's identifier and an expiry, as an HMAC-SHA256 with the shared secret. The
@@ -4608,6 +4651,41 @@ What happens, in the order it happens:
 | The connection drops | a note after a few seconds; writing goes on, and the changes meet when it is back |
 | The server never answers | a note after `collaboration.patience`; the field works and saves as an unshared one |
 
+**Telling the page around it.** When the connection or the people in the document change, the
+editor sends an `arte-collaboration` event that bubbles up to the window, so a line saying
+who is there can sit anywhere on the page:
+
+```blade
+<p x-data="{ people: [] }"
+   x-on:arte-collaboration.window="people = $event.detail.people"
+   x-show="people.length"
+   x-text="people.map((person) => person.name).join(', ')"></p>
+```
+
+The window is also where Livewire listens, so `#[On]` in any component on the page is all it
+takes to hear it in PHP - nothing is sent to the server for a page without such a listener:
+
+```php
+#[On('arte-collaboration')]
+public function editorsChanged(string $document, string $status, array $people): void
+{
+    $this->editors = array_column($people, 'name');
+}
+```
+
+| In the event | |
+|---|---|
+| `document` | the name of the shared document, which tells two fields on one page apart |
+| `status` | `shared`, `offline` (the connection dropped, writing goes on), `unavailable` (the server never answered or refused) or `late` (typed before the server answered, so this screen stays on its own) |
+| `people` | everybody else in it as `name` and `color`, once each; empty unless `status` is `shared` |
+
+It is sent when one of these is no longer what it was, never for somebody typing or moving
+their caret, and what changes within a quarter of a second is one event. A connection that is
+back within `collaboration.patience` is not reported, exactly as the bar does not mention it.
+`offline` means the collaboration server is out of reach; where the application is too, a
+listener in PHP misses it, and one in the browser does not. The names come from the other
+browsers unchecked: show them as text, and decide nothing by them.
+
 **Undo takes back your own changes**, mapped through everything the others did since -
 `Ctrl+Z`, the toolbar's buttons and the browser's own Edit menu alike. Filament's history
 would take back theirs too, so it is switched off for as long as the document is shared.
@@ -4618,6 +4696,21 @@ the other way round: the echo of a save would otherwise put back an older versio
 somebody's typing. A [Filament action](#custom-tools) - a link, an image, anything with a
 modal - still lands where its selection was, even when the others typed above it while the
 modal was open.
+
+**Pictures and files.** An upload is in everybody's document the moment it is made, and
+anybody can be the one who saves it: until then the application's cache remembers which
+temporary file its id stands for, and after that what it became. Whoever saves next, saves
+again or brings a deleted picture back with undo gets the same stored file, never a second
+one, and it is measured by the [accepted types](#media-browser) of the
+field of whoever saves. An address that has run out - the preview of an upload, the signed
+one of a private file - is asked for again by the browser that could not load it.
+
+Three things this needs or does not do. The cache has to outlive a request, so not the
+`array` driver, and with several application servers they share one, as they already have to
+share Livewire's temporary uploads. An upload that nobody saves within a day is gone, because
+Livewire clears those. And a description typed in the media browser for a file that is not
+saved yet stays with the person who typed it: if somebody else saves first, the picture in the
+document has it and the library does not.
 
 **Two first versions.** The first editor to find the shared document empty writes its
 content into it. Two editors that open the same untouched document within the same moment
@@ -4640,7 +4733,7 @@ back over what the others wrote since; the shared document is already what survi
 reply.
 
 The browser side is the one file in this package that is built rather than written:
-`resources/dist/js/collaboration.js`, about 150 KB (48 KB compressed), loaded only by fields
+`resources/dist/js/collaboration.js`, about 160 KB (50 KB compressed), loaded only by fields
 that are shared. It uses the TipTap and ProseMirror that Filament already runs rather than a
 copy of its own.
 

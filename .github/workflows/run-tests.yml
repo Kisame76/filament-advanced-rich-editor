@@ -86,6 +86,8 @@ jobs:
 
       - name: Install dependencies
         run: |
+          # One advisory without a fixed 4.x release, see the note in phpstan.yml.
+          composer config --no-plugins --json policy.advisories.ignore-id '{"PKSA-fzw3-cjhk-3239": {"on-audit": false, "reason": "openspout 4.x has no fixed release"}}'
           composer remove --dev filament/filament spatie/laravel-medialibrary league/html-to-markdown phiki/phiki phpoffice/phpword --no-update --no-interaction
           composer update --prefer-stable --prefer-dist --no-interaction --no-progress
 
@@ -152,7 +154,10 @@ jobs:
           coverage: none
 
       - name: Install dependencies
-        run: composer update --prefer-stable --prefer-dist --no-interaction --no-progress
+        run: |
+          # One advisory without a fixed 4.x release, see the note in phpstan.yml.
+          composer config --no-plugins --json policy.advisories.ignore-id '{"PKSA-fzw3-cjhk-3239": {"on-audit": false, "reason": "openspout 4.x has no fixed release"}}'
+          composer update --prefer-stable --prefer-dist --no-interaction --no-progress
 
       - name: Execute tests
         env:

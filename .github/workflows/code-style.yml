@@ -24,7 +24,10 @@ jobs:
           coverage: none
 
       - name: Install dependencies
-        run: composer update --prefer-dist --no-interaction --no-progress
+        run: |
+          # One advisory without a fixed 4.x release, see the note in phpstan.yml.
+          composer config --no-plugins --json policy.advisories.ignore-id '{"PKSA-fzw3-cjhk-3239": {"on-audit": false, "reason": "openspout 4.x has no fixed release"}}'
+          composer update --prefer-dist --no-interaction --no-progress
 
       - name: Check the code style
         run: vendor/bin/pint --test

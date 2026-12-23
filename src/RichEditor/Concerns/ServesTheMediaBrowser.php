@@ -542,6 +542,7 @@ trait ServesTheMediaBrowser
         $id = static::pendingIdFor($file);
 
         data_set($livewire, "componentFileAttachments.{$this->getStatePath()}.{$id}", $file);
+        $this->getSharedUploads()?->offer($id, $file);
 
         return $id;
     }
@@ -698,7 +699,9 @@ trait ServesTheMediaBrowser
             return;
         }
 
-        foreach ($attachments as $file) {
+        // Not the files of a shared document. This page is done with them, and somebody else may
+        // still have one in front of them or bring it back; Livewire sweeps its directory itself.
+        foreach ($this->getSharedUploads() ? [] : $attachments as $file) {
             if (! ($file instanceof TemporaryUploadedFile)) {
                 continue;
             }

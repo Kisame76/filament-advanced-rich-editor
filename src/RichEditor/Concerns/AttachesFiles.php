@@ -157,20 +157,55 @@ trait AttachesFiles
      *
      * This is the one gate both halves of the browser pass: the grid asks it before drawing
      * a pending tile, and `resolveFileAttachmentIds()` asks it again before writing the file.
+     *
+     * It is also where an upload into a shared document becomes everybody's. Every way in asks
+     * for the file here before its id reaches the document, and every page that meets the id
+     * in the document asks here what it stands for - and is measured by its own field.
      */
     public function getUploadedFileAttachment(TemporaryUploadedFile|string|null $attachment = null): ?TemporaryUploadedFile
     {
-        if (! FileAttachments::pending($attachment)) {
-            return parent::getUploadedFileAttachment($attachment);
-        }
+        $file = is_string($attachment) ? $this->findUploadedFileAttachment($attachment) : $attachment;
 
-        $file = data_get($this->getLivewire(), "componentFileAttachments.{$this->getStatePath()}.{$attachment}");
+        if (! FileAttachments::pending($attachment)) {
+            return parent::getUploadedFileAttachment($file ?? $attachment);
+        }
 
         if (! ($file instanceof TemporaryUploadedFile)) {
             return null;
         }
 
         return $this->acceptsMediaLibraryUpload($file) ? $file : null;
+    }
+
+    /**
+     * The upload this page holds under an id, or in a shared document the one another page does.
+     */
+    protected function findUploadedFileAttachment(string $id): ?TemporaryUploadedFile
+    {
+        $file = data_get($this->getLivewire(), "componentFileAttachments.{$this->getStatePath()}.{$id}");
+        $shared = $this->getSharedUploads();
+
+        if (! ($file instanceof TemporaryUploadedFile)) {
+            return $shared?->find($id);
+        }
+
+        $shared?->offer($id, $file);
+
+        return $file;
+    }
+
+    /**
+     * Whether an id may be in the document although the record does not have it yet.
+     *
+     * The id an upload had is one of those until a browser has put the stored one in its place:
+     * by then the file is no upload any more, and the record has it under the other id.
+     *
+     * @param  array<string>|null  $originalPaths
+     */
+    public function isFileAttachmentPathAuthorized(string $file, ?array $originalPaths = null): bool
+    {
+        return parent::isFileAttachmentPathAuthorized($file, $originalPaths)
+            || ($this->getSharedUploads()?->stored($file) !== null);
     }
 
     /**
@@ -246,11 +281,17 @@ trait AttachesFiles
      * `FileAttachments::carriedBy()` is that one line, so the next kind of file joins the
      * lifecycle by being named there.
      *
+     * In a shared document an id may stand for an upload somebody else made, or for one that
+     * was stored by an earlier save - see `SharedUploads`. What the ids became is told to the
+     * browser, because the document takes nothing from the state this writes.
+     *
      * @return array<mixed>
      */
     public function resolveFileAttachmentIds(): array
     {
         $fileAttachmentIds = [];
+        $storedUploads = [];
+        $shared = $this->getSharedUploads();
 
         $this->rawState(
             $this->getTipTapEditor()
@@ -258,7 +299,7 @@ trait AttachesFiles
                     'type' => 'doc',
                     'content' => [],
                 ])
-                ->descendants(function (object &$node) use (&$fileAttachmentIds): void {
+                ->descendants(function (object &$node) use (&$fileAttachmentIds, &$storedUploads, $shared): void {
                     if (! FileAttachments::carriedBy($node->type ?? null)) {
                         return;
                     }
@@ -267,26 +308,25 @@ trait AttachesFiles
                         return;
                     }
 
-                    $attachment = $this->getUploadedFileAttachment($node->attrs->id);
+                    $stored = $shared?->stored((string) $node->attrs->id);
+                    $attachment = ($stored === null) ? $this->getUploadedFileAttachment($node->attrs->id) : null;
 
-                    if ($attachment) {
+                    if ($attachment || ($stored !== null)) {
                         // Kept before it is overwritten: this is the only moment both ids
                         // exist, and the description typed in the dialog is filed under the
                         // pending one.
                         $pendingId = $node->attrs->id;
 
-                        // A file the library already holds is the file it becomes, and nothing
-                        // is written - see `mediaLibraryDeduplicates()`.
-                        $copy = $this->findMediaLibraryCopy($attachment);
+                        if ($attachment) {
+                            $store = fn (): mixed => $this->storeUploadedFileAttachment($pendingId, $attachment);
+                            $stored = $shared ? $shared->settle((string) $pendingId, $store) : $store();
+                        }
 
-                        $node->attrs->id = $copy ?? $this->saveUploadedFileAttachment($attachment);
+                        $node->attrs->id = $stored;
                         $node->attrs->src = $this->getFileAttachmentUrl($node->attrs->id);
 
-                        // A description typed against the upload belongs to it. The file it
-                        // turned out to be already has its own, perhaps written for every other
-                        // document using it.
-                        if ($copy === null) {
-                            $this->applyPendingMediaMetadata($pendingId, $node->attrs->id);
+                        if ($shared && filled($node->attrs->id)) {
+                            $storedUploads[(string) $pendingId] = ['id' => $node->attrs->id, 'src' => $node->attrs->src];
                         }
 
                         $fileAttachmentIds[] = $node->attrs->id;
@@ -301,7 +341,37 @@ trait AttachesFiles
                 ->{$this->isJson() ? 'getDocument' : 'getHtml'}(),
         );
 
+        if ($storedUploads !== []) {
+            $this->getLivewire()->dispatch(
+                'arte-uploads-stored',
+                document: $this->getCollaborationDocument(),
+                uploads: $storedUploads,
+            );
+        }
+
         return $fileAttachmentIds;
+    }
+
+    /**
+     * Writes one upload to where this field keeps its files, and answers with its id there.
+     */
+    protected function storeUploadedFileAttachment(string $pendingId, TemporaryUploadedFile $file): mixed
+    {
+        // A file the library already holds is the file it becomes, and nothing is written -
+        // see `mediaLibraryDeduplicates()`.
+        $copy = $this->findMediaLibraryCopy($file);
+
+        if ($copy !== null) {
+            // A description typed against the upload belongs to it. The file it turned out to
+            // be already has its own, perhaps written for every other document using it.
+            return $copy;
+        }
+
+        $id = $this->saveUploadedFileAttachment($file);
+
+        $this->applyPendingMediaMetadata($pendingId, $id);
+
+        return $id;
     }
 
     /**

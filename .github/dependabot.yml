@@ -17,8 +17,11 @@ updates:
 
   # The JavaScript here is test tooling only - nothing in `resources/js` is bundled or
   # published - so this keeps the runner current rather than anything a project installs.
+  # The example collaboration server is something a project copies, so it is kept current too.
   - package-ecosystem: "npm"
-    directory: "/"
+    directories:
+      - "/"
+      - "/examples/collaboration-server"
     schedule:
       interval: "weekly"
     cooldown:

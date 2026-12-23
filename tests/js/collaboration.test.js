@@ -1,8 +1,10 @@
 import { Schema } from 'prosemirror-model'
 import * as pmModel from 'prosemirror-model'
 import * as pmState from 'prosemirror-state'
+import { EditorView } from 'prosemirror-view'
 import { Mapping as RealMapping, ReplaceStep as RealReplaceStep, Transform } from 'prosemirror-transform'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness'
 import * as Y from 'yjs'
 import { yXmlFragmentToProsemirrorJSON } from '@tiptap/y-tiptap'
 import { verify } from '../../examples/collaboration-server/token.mjs'
@@ -10,9 +12,11 @@ import { allowsTransaction, fromSharedDocument as countFromShared } from '../../
 import { fromSharedDocument as listFromShared } from '../../resources/js/description-list.js'
 import { fromSharedDocument as footnoteFromShared } from '../../resources/js/footnote.js'
 import { fromSharedDocument as lockedFromShared } from '../../resources/js/locked.js'
-import { caretFor, describe as describeBar, peopleIn, safeColor, selectionFor } from '../../resources/js/collaboration/presence.js'
+import { EVENT, announcer, dispatch, snapshot } from '../../resources/js/collaboration/events.js'
+import { caretFor, describe as describeBar, forgetOthers, peopleIn, renew, safeColor, selectionFor } from '../../resources/js/collaboration/presence.js'
 import { FIELD, clientIdFor, seed } from '../../resources/js/collaboration/seed.js'
 import { settingsOf, tokenSource } from '../../resources/js/collaboration/settings.js'
+import { STORED, addressBook, keepUploadsCurrent, replaceUploads } from '../../resources/js/collaboration/uploads.js'
 
 /**
  * The parts of sharing a field that are decisions rather than plumbing: the first version of a
@@ -196,6 +200,443 @@ describe('who else is there', () => {
         expect(describeBar({ bound: false, late: false, trouble: true, people: [] }, labels)).toMatchObject({ tone: 'warning', text: 'Unavailable' })
         expect(describeBar({ bound: true, late: false, trouble: true, people: [] }, labels)).toMatchObject({ tone: 'warning', text: 'Offline' })
         expect(describeBar({ bound: false, late: true, trouble: true, people: [] }, labels)).toMatchObject({ tone: 'warning', text: 'Late' })
+    })
+})
+
+describe('who else is there once a lost connection is back', () => {
+    // The real thing on both ends: what goes wrong here is which version of a person's state
+    // each side remembers having seen.
+    const join = (name) => {
+        const awareness = new Awareness(new Y.Doc())
+
+        awareness.setLocalStateField('user', { name, color: '#123abc' })
+
+        return awareness
+    }
+    const send = (from, to, of = from) => applyAwarenessUpdate(to, encodeAwarenessUpdate(from, [of.clientID]), 'server')
+    const names = (awareness) => peopleIn(awareness).map(({ name }) => name)
+
+    let me
+    let ada
+    let server
+
+    beforeEach(() => {
+        me = join('Me')
+        ada = join('Ada')
+        server = new Awareness(new Y.Doc())
+        server.setLocalState(null)
+
+        send(me, server)
+        send(ada, server)
+        send(server, me, ada)
+        send(server, ada, me)
+    })
+
+    afterEach(() => {
+        for (const awareness of [me, ada, server]) {
+            awareness.destroy()
+        }
+    })
+
+    it('is everybody who stayed, at once', () => {
+        expect(names(me)).toEqual(['Ada'])
+
+        // What the provider does when the connection closes, and the server when it is back.
+        removeAwarenessStates(me, [ada.clientID], 'provider')
+        expect(names(me)).toEqual([])
+
+        forgetOthers(me)
+        send(server, me, ada)
+
+        // Ada has not moved, so her state is the version this screen saw before: without
+        // forgetting that it did, she is missing until her browser renews it, 15 seconds on.
+        expect(names(me)).toEqual(['Ada'])
+    })
+
+    it('is this person again for the others, at once', () => {
+        expect(names(ada)).toEqual(['Me'])
+
+        // The server takes somebody off everybody's list when their connection closes.
+        removeAwarenessStates(server, [me.clientID], 'closed')
+        applyAwarenessUpdate(ada, encodeAwarenessUpdate(server, [me.clientID], new Map()), 'server')
+        expect(names(ada)).toEqual([])
+
+        renew(me)
+        send(me, server)
+        send(server, ada, me)
+
+        expect(names(ada)).toEqual(['Me'])
+    })
+
+    it('leaves this screen where it was', () => {
+        me.setLocalStateField('cursor', { anchor: 1 })
+        forgetOthers(me)
+        renew(me)
+
+        expect(me.getLocalState()).toEqual({ user: { name: 'Me', color: '#123abc' }, cursor: { anchor: 1 } })
+
+        // Somebody who already left does not come back by being renewed.
+        me.setLocalState(null)
+        renew(me)
+
+        expect(me.getStates().has(me.clientID)).toBe(false)
+    })
+})
+
+describe('what the page around the field is told', () => {
+    const ada = { name: 'Ada', color: '#123abc' }
+    const state = (changes) => ({ bound: true, late: false, trouble: false, synced: true, people: [], ...changes })
+
+    it('is one word for where the field stands, and who else is in it', () => {
+        expect(snapshot(state({ people: [ada] }))).toEqual({ status: 'shared', people: [ada] })
+        expect(snapshot(state({ bound: false, synced: false }))).toEqual({ status: 'connecting', people: [] })
+        expect(snapshot(state({ synced: false, trouble: true }))).toEqual({ status: 'offline', people: [] })
+        expect(snapshot(state({ bound: false, synced: false, trouble: true }))).toEqual({ status: 'unavailable', people: [] })
+        expect(snapshot(state({ bound: false, late: true, trouble: true }))).toEqual({ status: 'late', people: [] })
+    })
+
+    it('names nobody unless the document is shared right now', () => {
+        // A field that stayed on its own keeps the last list its connection had.
+        expect(snapshot(state({ bound: false, late: true, people: [ada] })).people).toEqual([])
+        expect(snapshot(state({ trouble: true, people: [ada] })).people).toEqual([])
+    })
+
+    it('is nothing while a lost connection may still come straight back', () => {
+        // The others are gone from the list the moment the connection is: "shared, and nobody
+        // else here" would be wrong for as long as nobody knows.
+        expect(snapshot(state({ synced: false }))).toBeNull()
+    })
+
+    it('leaves the editor as one event that reaches the window', () => {
+        const field = document.createElement('div')
+        const heard = vi.fn()
+
+        document.body.append(field)
+        window.addEventListener(EVENT, heard)
+
+        dispatch(field, { document: 'posts.7.content', status: 'shared', people: [ada] })
+
+        // The window is where Livewire's `#[On]` listens.
+        expect(EVENT).toBe('arte-collaboration')
+        expect(heard).toHaveBeenCalledTimes(1)
+        expect(heard.mock.calls[0][0].target).toBe(field)
+        expect(heard.mock.calls[0][0].detail).toEqual({ document: 'posts.7.content', status: 'shared', people: [ada] })
+
+        window.removeEventListener(EVENT, heard)
+        field.remove()
+    })
+
+    describe('and when', () => {
+        beforeEach(() => vi.useFakeTimers())
+        afterEach(() => vi.useRealTimers())
+
+        const start = () => {
+            const test = { now: { status: 'connecting', people: [] }, send: vi.fn() }
+
+            test.announcer = announcer(() => test.now, test.send)
+            test.change = (now) => {
+                test.now = now
+                test.announcer.soon()
+            }
+
+            return test
+        }
+
+        it('says once what changed several times in one go', () => {
+            const { change, send } = start()
+
+            // Joining: bound first, the others a moment later.
+            change({ status: 'shared', people: [] })
+            change({ status: 'shared', people: [ada] })
+            expect(send).not.toHaveBeenCalled()
+
+            vi.runAllTimers()
+
+            expect(send.mock.calls).toEqual([[{ status: 'shared', people: [ada] }]])
+        })
+
+        it('stays quiet while others only type and move their carets', () => {
+            const { change, send } = start()
+
+            change({ status: 'shared', people: [ada] })
+            vi.runAllTimers()
+
+            // Every caret that moves is an awareness change; a listener on the server would
+            // answer each with a request.
+            for (let i = 0; i < 20; i++) {
+                change({ status: 'shared', people: [{ ...ada }] })
+                vi.runAllTimers()
+            }
+
+            expect(send).toHaveBeenCalledTimes(1)
+        })
+
+        it('does not wait for the changes to stop', () => {
+            const { change, send } = start()
+
+            change({ status: 'shared', people: [ada] })
+
+            for (let i = 0; i < 20; i++) {
+                vi.advanceTimersByTime(50)
+                change({ status: 'shared', people: [ada] })
+            }
+
+            expect(send).toHaveBeenCalledTimes(1)
+        })
+
+        it('says nothing about a field that is still connecting', () => {
+            const { announcer, send } = start()
+
+            announcer.soon()
+            vi.runAllTimers()
+
+            expect(send).not.toHaveBeenCalled()
+        })
+
+        it('says nothing about a connection that was back before anybody noticed', () => {
+            const { change, send } = start()
+
+            change({ status: 'shared', people: [ada] })
+            vi.runAllTimers()
+            change(null)
+            vi.runAllTimers()
+            change({ status: 'shared', people: [ada] })
+            vi.runAllTimers()
+
+            expect(send).toHaveBeenCalledTimes(1)
+        })
+
+        it('drops what was about to be said when the field goes away', () => {
+            const { change, announcer, send } = start()
+
+            change({ status: 'shared', people: [] })
+            announcer.stop()
+            vi.runAllTimers()
+
+            expect(send).not.toHaveBeenCalled()
+        })
+
+        it('says nothing about the leaving itself', () => {
+            const { change, announcer, send } = start()
+
+            change({ status: 'shared', people: [ada] })
+            vi.runAllTimers()
+            announcer.stop()
+
+            // Closing the connection takes people off the list, which is a change like any
+            // other - and by the time it would be said there is no editor to say it from.
+            change({ status: 'shared', people: [] })
+            vi.runAllTimers()
+
+            expect(send).toHaveBeenCalledTimes(1)
+        })
+    })
+})
+
+describe('a picture somebody uploaded into the document', () => {
+    const pictures = new Schema({
+        nodes: {
+            doc: { content: 'block+' },
+            paragraph: { group: 'block', content: 'inline*', toDOM: () => ['p', 0] },
+            image: {
+                group: 'inline',
+                inline: true,
+                attrs: { id: { default: null }, src: { default: null }, alt: { default: null } },
+                toDOM: ({ attrs }) => ['img', attrs],
+            },
+            text: { group: 'inline' },
+        },
+    })
+
+    const picture = (id, alt = null) => pictures.node('image', { id, src: `https://app.test/${id}?expires=1`, alt })
+    const stateOf = (...inline) =>
+        pmState.EditorState.create({ doc: pictures.node('doc', null, [pictures.node('paragraph', null, inline)]) })
+    const attrsIn = (doc) => {
+        const found = []
+
+        doc.descendants((node) => {
+            if (node.type.name === 'image') {
+                found.push(node.attrs)
+            }
+        })
+
+        return found
+    }
+
+    it('gets the id and the address it was stored under, everywhere it is', () => {
+        const state = stateOf(picture('upload', 'Harbour'), pictures.text(' and '), picture('other'), picture('upload'))
+        const tr = replaceUploads(state, { upload: { id: 'stored', src: 'https://app.test/stored.png' } })
+
+        expect(attrsIn(tr.doc)).toEqual([
+            { id: 'stored', src: 'https://app.test/stored.png', alt: 'Harbour' },
+            { id: 'other', src: 'https://app.test/other?expires=1', alt: null },
+            { id: 'stored', src: 'https://app.test/stored.png', alt: null },
+        ])
+    })
+
+    it('is not something this person did, and leaves their selection where it is', () => {
+        const start = stateOf(picture('upload'), pictures.text('text'))
+        const state = start.apply(start.tr.setSelection(pmState.NodeSelection.create(start.doc, 1)))
+        const tr = replaceUploads(state, { upload: { id: 'stored', src: 'x' } })
+
+        // Undo has to take back what they typed, not the id of a picture.
+        expect(tr.getMeta('addToHistory')).toBe(false)
+        expect(tr.selection.toJSON()).toEqual({ type: 'node', anchor: 1 })
+    })
+
+    it('is left alone where there is nothing to replace', () => {
+        const state = stateOf(picture('other'), pictures.node('image'))
+
+        expect(replaceUploads(state, { upload: { id: 'stored', src: 'x' } })).toBeNull()
+        // Not everything an object answers to is an upload.
+        expect(replaceUploads(stateOf(picture('constructor')), {})).toBeNull()
+        expect(replaceUploads(state, undefined)).toBeNull()
+    })
+
+    it('keeps the address it has where the stored one has none to offer', () => {
+        const tr = replaceUploads(stateOf(picture('upload')), { upload: { id: 'stored', src: null } })
+
+        expect(attrsIn(tr.doc)).toEqual([{ id: 'stored', src: 'https://app.test/upload?expires=1', alt: null }])
+    })
+
+    it('is asked about once, however many of it fail to load', async () => {
+        let now = 0
+        const ask = vi.fn(async (id) => ({ id, src: `https://app.test/${id}?expires=2` }))
+        const addressOf = addressBook(ask, () => now)
+
+        const [a, b] = await Promise.all([addressOf('upload'), addressOf('upload')])
+
+        expect(a).toEqual({ id: 'upload', src: 'https://app.test/upload?expires=2' })
+        expect(b).toBe(a)
+
+        // Drawn again from the document, which still has the old address.
+        now = 30_000
+        expect(await addressOf('upload')).toBe(a)
+        expect(ask).toHaveBeenCalledTimes(1)
+
+        // Long enough for that one to have run out, too.
+        now = 90_000
+        await addressOf('upload')
+        expect(ask).toHaveBeenCalledTimes(2)
+    })
+
+    it('stays broken where nobody has an answer', async () => {
+        expect(await addressBook(async () => null)('upload')).toBeNull()
+        expect(await addressBook(async () => ({ id: 'upload' }))('upload')).toBeNull()
+        expect(await addressBook(async () => { throw new Error('offline') })('upload')).toBeNull()
+    })
+
+    describe('on a page that has the document open', () => {
+        let view
+        let editor
+        let stop
+        let bound
+        let ask
+
+        const open = (...inline) => {
+            view = new EditorView(document.body.appendChild(document.createElement('div')), { state: stateOf(...inline) })
+            editor = { view, isDestroyed: false, isEditable: true }
+            stop = keepUploadsCurrent({ editor, document: 'post.1', isBound: () => bound, ask })
+        }
+
+        const stored = (uploads, name = 'post.1') =>
+            window.dispatchEvent(new CustomEvent(STORED, { detail: { document: name, uploads } }))
+
+        const element = (index = 0) => view.dom.querySelectorAll('img[id]')[index]
+
+        // What a browser does for a picture it could not load: an event that does not bubble.
+        const fails = async (img) => {
+            img.dispatchEvent(new Event('error'))
+            await new Promise((resolve) => setTimeout(resolve))
+        }
+
+        beforeEach(() => {
+            bound = true
+            ask = vi.fn(async (id) => ({ id, src: `https://app.test/${id}?expires=2` }))
+        })
+
+        afterEach(() => {
+            stop?.()
+            view?.destroy()
+            document.body.replaceChildren()
+        })
+
+        it('is replaced when a save says what became of it', () => {
+            open(picture('upload'))
+            stored({ upload: { id: 'stored', src: 'https://app.test/stored.png' } })
+
+            expect(attrsIn(view.state.doc)).toEqual([{ id: 'stored', src: 'https://app.test/stored.png', alt: null }])
+        })
+
+        it('is not touched by a save of another document, before the sharing starts, or after it ended', () => {
+            const uploads = { upload: { id: 'stored', src: 'x' } }
+
+            open(picture('upload'))
+
+            stored(uploads, 'post.2')
+            bound = false
+            stored(uploads)
+            bound = true
+            stop()
+            stored(uploads)
+
+            expect(attrsIn(view.state.doc)[0].id).toBe('upload')
+        })
+
+        it('gets a fresh address on this screen, and leaves the document to the others', async () => {
+            open(picture('other'), picture('upload'))
+            await fails(element(1))
+
+            expect(element(1).getAttribute('src')).toBe('https://app.test/upload?expires=2')
+            expect(element(0).getAttribute('src')).toBe('https://app.test/other?expires=1')
+            expect(attrsIn(view.state.doc)[1].src).toBe('https://app.test/upload?expires=1')
+        })
+
+        it('is not asked about again when the fresh address does not load either', async () => {
+            open(picture('upload'))
+            await fails(element())
+
+            const set = vi.spyOn(element(), 'setAttribute')
+
+            // Setting it again would load it again, fail again, and never end.
+            await fails(element())
+
+            expect(ask).toHaveBeenCalledTimes(1)
+            expect(set).not.toHaveBeenCalled()
+        })
+
+        it('is replaced for everybody when it turns out to have been stored', async () => {
+            ask = vi.fn(async () => ({ id: 'stored', src: 'https://app.test/stored.png' }))
+            open(picture('upload'))
+            await fails(element())
+
+            expect(attrsIn(view.state.doc)).toEqual([{ id: 'stored', src: 'https://app.test/stored.png', alt: null }])
+        })
+
+        it('is only shown, not replaced, to somebody who may not write', async () => {
+            ask = vi.fn(async () => ({ id: 'stored', src: 'https://app.test/stored.png' }))
+            open(picture('upload'))
+            editor.isEditable = false
+            await fails(element())
+
+            expect(attrsIn(view.state.doc)[0].id).toBe('upload')
+            expect(element().getAttribute('src')).toBe('https://app.test/stored.png')
+        })
+
+        it('is left alone where it has no id, or the page is gone when the answer comes', async () => {
+            open(pictures.node('image', { src: 'https://elsewhere.test/a.png' }), picture('upload'))
+            await fails(view.dom.querySelector('img[src^="https://elsewhere.test"]'))
+
+            expect(ask).not.toHaveBeenCalled()
+
+            const img = element()
+
+            img.dispatchEvent(new Event('error'))
+            editor.isDestroyed = true
+            await new Promise((resolve) => setTimeout(resolve))
+
+            expect(img.getAttribute('src')).toBe('https://app.test/upload?expires=1')
+        })
     })
 })
 

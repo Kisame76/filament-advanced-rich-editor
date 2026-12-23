@@ -22,8 +22,16 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            examples/collaboration-server/package-lock.json
 
       - name: Install dependencies
+        run: npm ci
+
+      # It has dependencies of its own, and its tests start it.
+      - name: Install the example collaboration server
+        working-directory: examples/collaboration-server
         run: npm ci
 
       # These modules are hand-written and loaded verbatim, so there is no bundler and no
