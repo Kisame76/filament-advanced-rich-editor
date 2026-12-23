@@ -4608,6 +4608,41 @@ What happens, in the order it happens:
 | The connection drops | a note after a few seconds; writing goes on, and the changes meet when it is back |
 | The server never answers | a note after `collaboration.patience`; the field works and saves as an unshared one |
 
+**Telling the page around it.** When the connection or the people in the document change, the
+editor sends an `arte-collaboration` event that bubbles up to the window, so a line saying
+who is there can sit anywhere on the page:
+
+```blade
+<p x-data="{ people: [] }"
+   x-on:arte-collaboration.window="people = $event.detail.people"
+   x-show="people.length"
+   x-text="people.map((person) => person.name).join(', ')"></p>
+```
+
+The window is also where Livewire listens, so `#[On]` in any component on the page is all it
+takes to hear it in PHP - nothing is sent to the server for a page without such a listener:
+
+```php
+#[On('arte-collaboration')]
+public function editorsChanged(string $document, string $status, array $people): void
+{
+    $this->editors = array_column($people, 'name');
+}
+```
+
+| In the event | |
+|---|---|
+| `document` | the name of the shared document, which tells two fields on one page apart |
+| `status` | `shared`, `offline` (the connection dropped, writing goes on), `unavailable` (the server never answered or refused) or `late` (typed before the server answered, so this screen stays on its own) |
+| `people` | everybody else in it as `name` and `color`, once each; empty unless `status` is `shared` |
+
+It is sent when one of these is no longer what it was, never for somebody typing or moving
+their caret, and what changes within a quarter of a second is one event. A connection that is
+back within `collaboration.patience` is not reported, exactly as the bar does not mention it.
+`offline` means the collaboration server is out of reach; where the application is too, a
+listener in PHP misses it, and one in the browser does not. The names come from the other
+browsers unchecked: show them as text, and decide nothing by them.
+
 **Undo takes back your own changes**, mapped through everything the others did since -
 `Ctrl+Z`, the toolbar's buttons and the browser's own Edit menu alike. Filament's history
 would take back theirs too, so it is switched off for as long as the document is shared.

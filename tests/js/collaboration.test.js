@@ -2,7 +2,8 @@ import { Schema } from 'prosemirror-model'
 import * as pmModel from 'prosemirror-model'
 import * as pmState from 'prosemirror-state'
 import { Mapping as RealMapping, ReplaceStep as RealReplaceStep, Transform } from 'prosemirror-transform'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness'
 import * as Y from 'yjs'
 import { yXmlFragmentToProsemirrorJSON } from '@tiptap/y-tiptap'
 import { verify } from '../../examples/collaboration-server/token.mjs'
@@ -10,7 +11,8 @@ import { allowsTransaction, fromSharedDocument as countFromShared } from '../../
 import { fromSharedDocument as listFromShared } from '../../resources/js/description-list.js'
 import { fromSharedDocument as footnoteFromShared } from '../../resources/js/footnote.js'
 import { fromSharedDocument as lockedFromShared } from '../../resources/js/locked.js'
-import { caretFor, describe as describeBar, peopleIn, safeColor, selectionFor } from '../../resources/js/collaboration/presence.js'
+import { EVENT, announcer, dispatch, snapshot } from '../../resources/js/collaboration/events.js'
+import { caretFor, describe as describeBar, forgetOthers, peopleIn, renew, safeColor, selectionFor } from '../../resources/js/collaboration/presence.js'
 import { FIELD, clientIdFor, seed } from '../../resources/js/collaboration/seed.js'
 import { settingsOf, tokenSource } from '../../resources/js/collaboration/settings.js'
 
@@ -196,6 +198,236 @@ describe('who else is there', () => {
         expect(describeBar({ bound: false, late: false, trouble: true, people: [] }, labels)).toMatchObject({ tone: 'warning', text: 'Unavailable' })
         expect(describeBar({ bound: true, late: false, trouble: true, people: [] }, labels)).toMatchObject({ tone: 'warning', text: 'Offline' })
         expect(describeBar({ bound: false, late: true, trouble: true, people: [] }, labels)).toMatchObject({ tone: 'warning', text: 'Late' })
+    })
+})
+
+describe('who else is there once a lost connection is back', () => {
+    // The real thing on both ends: what goes wrong here is which version of a person's state
+    // each side remembers having seen.
+    const join = (name) => {
+        const awareness = new Awareness(new Y.Doc())
+
+        awareness.setLocalStateField('user', { name, color: '#123abc' })
+
+        return awareness
+    }
+    const send = (from, to, of = from) => applyAwarenessUpdate(to, encodeAwarenessUpdate(from, [of.clientID]), 'server')
+    const names = (awareness) => peopleIn(awareness).map(({ name }) => name)
+
+    let me
+    let ada
+    let server
+
+    beforeEach(() => {
+        me = join('Me')
+        ada = join('Ada')
+        server = new Awareness(new Y.Doc())
+        server.setLocalState(null)
+
+        send(me, server)
+        send(ada, server)
+        send(server, me, ada)
+        send(server, ada, me)
+    })
+
+    afterEach(() => {
+        for (const awareness of [me, ada, server]) {
+            awareness.destroy()
+        }
+    })
+
+    it('is everybody who stayed, at once', () => {
+        expect(names(me)).toEqual(['Ada'])
+
+        // What the provider does when the connection closes, and the server when it is back.
+        removeAwarenessStates(me, [ada.clientID], 'provider')
+        expect(names(me)).toEqual([])
+
+        forgetOthers(me)
+        send(server, me, ada)
+
+        // Ada has not moved, so her state is the version this screen saw before: without
+        // forgetting that it did, she is missing until her browser renews it, 15 seconds on.
+        expect(names(me)).toEqual(['Ada'])
+    })
+
+    it('is this person again for the others, at once', () => {
+        expect(names(ada)).toEqual(['Me'])
+
+        // The server takes somebody off everybody's list when their connection closes.
+        removeAwarenessStates(server, [me.clientID], 'closed')
+        applyAwarenessUpdate(ada, encodeAwarenessUpdate(server, [me.clientID], new Map()), 'server')
+        expect(names(ada)).toEqual([])
+
+        renew(me)
+        send(me, server)
+        send(server, ada, me)
+
+        expect(names(ada)).toEqual(['Me'])
+    })
+
+    it('leaves this screen where it was', () => {
+        me.setLocalStateField('cursor', { anchor: 1 })
+        forgetOthers(me)
+        renew(me)
+
+        expect(me.getLocalState()).toEqual({ user: { name: 'Me', color: '#123abc' }, cursor: { anchor: 1 } })
+
+        // Somebody who already left does not come back by being renewed.
+        me.setLocalState(null)
+        renew(me)
+
+        expect(me.getStates().has(me.clientID)).toBe(false)
+    })
+})
+
+describe('what the page around the field is told', () => {
+    const ada = { name: 'Ada', color: '#123abc' }
+    const state = (changes) => ({ bound: true, late: false, trouble: false, synced: true, people: [], ...changes })
+
+    it('is one word for where the field stands, and who else is in it', () => {
+        expect(snapshot(state({ people: [ada] }))).toEqual({ status: 'shared', people: [ada] })
+        expect(snapshot(state({ bound: false, synced: false }))).toEqual({ status: 'connecting', people: [] })
+        expect(snapshot(state({ synced: false, trouble: true }))).toEqual({ status: 'offline', people: [] })
+        expect(snapshot(state({ bound: false, synced: false, trouble: true }))).toEqual({ status: 'unavailable', people: [] })
+        expect(snapshot(state({ bound: false, late: true, trouble: true }))).toEqual({ status: 'late', people: [] })
+    })
+
+    it('names nobody unless the document is shared right now', () => {
+        // A field that stayed on its own keeps the last list its connection had.
+        expect(snapshot(state({ bound: false, late: true, people: [ada] })).people).toEqual([])
+        expect(snapshot(state({ trouble: true, people: [ada] })).people).toEqual([])
+    })
+
+    it('is nothing while a lost connection may still come straight back', () => {
+        // The others are gone from the list the moment the connection is: "shared, and nobody
+        // else here" would be wrong for as long as nobody knows.
+        expect(snapshot(state({ synced: false }))).toBeNull()
+    })
+
+    it('leaves the editor as one event that reaches the window', () => {
+        const field = document.createElement('div')
+        const heard = vi.fn()
+
+        document.body.append(field)
+        window.addEventListener(EVENT, heard)
+
+        dispatch(field, { document: 'posts.7.content', status: 'shared', people: [ada] })
+
+        // The window is where Livewire's `#[On]` listens.
+        expect(EVENT).toBe('arte-collaboration')
+        expect(heard).toHaveBeenCalledTimes(1)
+        expect(heard.mock.calls[0][0].target).toBe(field)
+        expect(heard.mock.calls[0][0].detail).toEqual({ document: 'posts.7.content', status: 'shared', people: [ada] })
+
+        window.removeEventListener(EVENT, heard)
+        field.remove()
+    })
+
+    describe('and when', () => {
+        beforeEach(() => vi.useFakeTimers())
+        afterEach(() => vi.useRealTimers())
+
+        const start = () => {
+            const test = { now: { status: 'connecting', people: [] }, send: vi.fn() }
+
+            test.announcer = announcer(() => test.now, test.send)
+            test.change = (now) => {
+                test.now = now
+                test.announcer.soon()
+            }
+
+            return test
+        }
+
+        it('says once what changed several times in one go', () => {
+            const { change, send } = start()
+
+            // Joining: bound first, the others a moment later.
+            change({ status: 'shared', people: [] })
+            change({ status: 'shared', people: [ada] })
+            expect(send).not.toHaveBeenCalled()
+
+            vi.runAllTimers()
+
+            expect(send.mock.calls).toEqual([[{ status: 'shared', people: [ada] }]])
+        })
+
+        it('stays quiet while others only type and move their carets', () => {
+            const { change, send } = start()
+
+            change({ status: 'shared', people: [ada] })
+            vi.runAllTimers()
+
+            // Every caret that moves is an awareness change; a listener on the server would
+            // answer each with a request.
+            for (let i = 0; i < 20; i++) {
+                change({ status: 'shared', people: [{ ...ada }] })
+                vi.runAllTimers()
+            }
+
+            expect(send).toHaveBeenCalledTimes(1)
+        })
+
+        it('does not wait for the changes to stop', () => {
+            const { change, send } = start()
+
+            change({ status: 'shared', people: [ada] })
+
+            for (let i = 0; i < 20; i++) {
+                vi.advanceTimersByTime(50)
+                change({ status: 'shared', people: [ada] })
+            }
+
+            expect(send).toHaveBeenCalledTimes(1)
+        })
+
+        it('says nothing about a field that is still connecting', () => {
+            const { announcer, send } = start()
+
+            announcer.soon()
+            vi.runAllTimers()
+
+            expect(send).not.toHaveBeenCalled()
+        })
+
+        it('says nothing about a connection that was back before anybody noticed', () => {
+            const { change, send } = start()
+
+            change({ status: 'shared', people: [ada] })
+            vi.runAllTimers()
+            change(null)
+            vi.runAllTimers()
+            change({ status: 'shared', people: [ada] })
+            vi.runAllTimers()
+
+            expect(send).toHaveBeenCalledTimes(1)
+        })
+
+        it('drops what was about to be said when the field goes away', () => {
+            const { change, announcer, send } = start()
+
+            change({ status: 'shared', people: [] })
+            announcer.stop()
+            vi.runAllTimers()
+
+            expect(send).not.toHaveBeenCalled()
+        })
+
+        it('says nothing about the leaving itself', () => {
+            const { change, announcer, send } = start()
+
+            change({ status: 'shared', people: [ada] })
+            vi.runAllTimers()
+            announcer.stop()
+
+            // Closing the connection takes people off the list, which is a change like any
+            // other - and by the time it would be said there is no editor to say it from.
+            change({ status: 'shared', people: [] })
+            vi.runAllTimers()
+
+            expect(send).toHaveBeenCalledTimes(1)
+        })
     })
 })
 

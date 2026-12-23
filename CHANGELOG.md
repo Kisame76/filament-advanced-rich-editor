@@ -2,6 +2,23 @@
 
 All notable changes to `filament-advanced-rich-editor` will be documented in this file.
 
+## Unreleased
+
+### Added
+
+- A field with `->collaborative()` tells the page around it where it stands and who else is in
+  the document: an `arte-collaboration` event with `document`, `status` and `people` bubbles
+  from the editor to the window, for Alpine's `.window` and for Livewire's `#[On]` alike. It is
+  sent when one of them changes, not for every caret that moves, and a page without a listener
+  sends nothing to the server
+
+### Fixed
+
+- The bar over a shared field names the others again as soon as a lost connection is back.
+  Whoever was only reading was missing for up to 15 seconds after every reconnect, on this
+  screen and on theirs: y-protocols takes people off the list when the connection closes but
+  remembers the version of their state it had, and ignores the same version when it comes back
+
 ## 1.13.3 - 2026-12-20
 
 ### Changed

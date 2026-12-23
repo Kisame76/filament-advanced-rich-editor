@@ -5,6 +5,8 @@
 // and a colour has to look like one before it gets anywhere near a `style` attribute - the
 // default caret of y-tiptap writes whatever it is given into one.
 
+import { statusOf } from './events.js'
+
 const FALLBACK = '#71717a'
 
 export function safeColor(value) {
@@ -38,6 +40,34 @@ export function peopleIn(awareness) {
     }
 
     return [...people.values()]
+}
+
+/**
+ * Forgets which version of everybody else's state was seen last, once the connection is lost.
+ *
+ * Losing it takes the others off the list but keeps that version, and y-protocols ignores a
+ * state that is no newer than the one it knows. Somebody who only sat there reading would be
+ * missing after the reconnect until their browser renews its state, which it does every 15
+ * seconds. What the server sends when the connection is back is the whole truth anyway.
+ */
+export function forgetOthers(awareness) {
+    for (const clientId of [...awareness.meta.keys()]) {
+        if (clientId !== awareness.clientID) {
+            awareness.meta.delete(clientId)
+        }
+    }
+}
+
+/**
+ * Sends this screen's own state again as a new version, once the connection is back: the
+ * server and the others took this person off their lists and kept the version, too.
+ */
+export function renew(awareness) {
+    const state = awareness.getLocalState()
+
+    if (state !== null) {
+        awareness.setLocalState(state)
+    }
 }
 
 /**
@@ -78,18 +108,16 @@ export function selectionFor(user) {
  * Nothing is the usual answer: a field that is shared and connected, with nobody else in it,
  * looks like any other field.
  */
-export function describe({ bound, late, trouble, people }, labels) {
-    if (late) {
-        return { tone: 'warning', text: labels.late ?? '' }
+export function describe({ people, ...state }, labels) {
+    const status = statusOf(state)
+
+    if (status === 'connecting') {
+        return null
     }
 
-    if (trouble) {
-        return { tone: 'warning', text: (bound ? labels.offline : labels.unavailable) ?? '' }
+    if (status !== 'shared') {
+        return { tone: 'warning', text: labels[status] ?? '' }
     }
 
-    if (bound && people.length > 0) {
-        return { tone: 'info', text: labels.with ?? '', people }
-    }
-
-    return null
+    return people.length > 0 ? { tone: 'info', text: labels.with ?? '', people } : null
 }

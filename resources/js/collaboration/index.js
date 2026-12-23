@@ -14,7 +14,8 @@
 import { HocuspocusProvider } from '@hocuspocus/provider'
 import { redo, undo, yCursorPlugin, ySyncPlugin, ySyncPluginKey, yUndoPlugin, yUndoPluginKey } from '@tiptap/y-tiptap'
 import * as Y from 'yjs'
-import { caretFor, describe, peopleIn, selectionFor } from './presence.js'
+import { announcer, dispatch, snapshot } from './events.js'
+import { caretFor, describe, forgetOthers, peopleIn, renew, selectionFor } from './presence.js'
 import { FIELD, seed } from './seed.js'
 import { settingsOf, tokenSource } from './settings.js'
 import { learnReplaceStep } from './transform-shim.js'
@@ -186,7 +187,22 @@ class Session {
 
         this.provider.setAwarenessField('user', settings.user)
 
-        this.provider.on('synced', () => this.bind())
+        this.announcer = announcer(
+            () => snapshot({ ...this.state(), synced: this.provider.synced }),
+            (state) => dispatch(editor.view.dom, { document: settings.document, ...state }),
+        )
+
+        this.provider.on('synced', () => {
+            this.bind()
+
+            // Bound already when this is a reconnect, and then this is the moment the list
+            // of who else is here means something again - for this screen and for the others.
+            if (this.provider.awareness) {
+                renew(this.provider.awareness)
+            }
+
+            this.announcer.soon()
+        })
         this.provider.on('status', ({ status }) => this.status(status))
         this.provider.on('authenticationFailed', () => this.fail())
         this.provider.awareness?.on('change', () => this.render())
@@ -257,6 +273,10 @@ class Session {
         if (status === 'connected' && this.bound) {
             this.settle()
         } else if (status !== 'connected') {
+            if (this.provider.awareness) {
+                forgetOthers(this.provider.awareness)
+            }
+
             this.wait()
         }
     }
@@ -287,20 +307,24 @@ class Session {
         this.render()
     }
 
+    /** Where the field stands and who else is there, for the bar and for the page around it. */
+    state() {
+        return {
+            bound: this.bound,
+            late: this.late,
+            trouble: this.trouble,
+            people: this.provider.awareness ? peopleIn(this.provider.awareness) : [],
+        }
+    }
+
     render() {
         if (this.editor.isDestroyed) {
             return
         }
 
-        const message = describe(
-            {
-                bound: this.bound,
-                late: this.late,
-                trouble: this.trouble,
-                people: this.provider.awareness ? peopleIn(this.provider.awareness) : [],
-            },
-            this.settings.labels,
-        )
+        this.announcer.soon()
+
+        const message = describe(this.state(), this.settings.labels)
 
         if (message === null) {
             this.bar?.remove()
@@ -347,6 +371,7 @@ class Session {
 
     destroy() {
         clearTimeout(this.timer)
+        this.announcer.stop()
         this.editor.off('update', this.onUpdate)
         this.editor.off('transaction', this.onTransaction)
         this.unwrap()
