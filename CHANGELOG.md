@@ -11,6 +11,11 @@ All notable changes to `filament-advanced-rich-editor` will be documented in thi
   from the editor to the window, for Alpine's `.window` and for Livewire's `#[On]` alike. It is
   sent when one of them changes, not for every caret that moves, and a page without a listener
   sends nothing to the server
+- `examples/collaboration-server` comes with a `Dockerfile` and a `compose.yaml`, and
+  `COLLABORATION_STORAGE` names a directory that carries the open documents through a restart
+  of the server. A document leaves it with the last person, so what nobody saved never comes
+  back over a record that was saved since. Its Hocuspocus is 4.10.0, the version the editor's
+  bundle has
 
 ### Fixed
 

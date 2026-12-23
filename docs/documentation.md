@@ -4554,20 +4554,63 @@ waiting for something that never comes.
 **Saving is what it always was.** Whoever submits the form stores the document everybody is
 looking at: the form's state follows the shared document, so there is nothing to merge on the
 server and nothing new to store. What the server holds is the live document while people have
-it open. The example server keeps it in memory, so when the last person leaves, what nobody
-saved is gone - exactly as it is for one person closing a tab.
+it open, so when the last person leaves, what nobody saved is gone - exactly as it is for one
+person closing a tab.
 
 **The server.** [`examples/collaboration-server`](../examples/collaboration-server) in the
-repository is a small one, a few dozen lines around Hocuspocus:
+repository is a small one, a hundred lines around Hocuspocus:
 
 ```bash
 cd examples/collaboration-server && npm install
 RICH_EDITOR_COLLABORATION_SECRET=... npm start   # PORT=1234, HOST=127.0.0.1
 ```
 
-Put it behind the same TLS proxy as the application and point `collaboration.url` at it
-with `wss://`. Any Hocuspocus server works, as long as its `onAuthenticate` checks the token
-the way `token.mjs` there does.
+Any Hocuspocus server works, as long as its `onAuthenticate` checks the token the way
+`token.mjs` there does.
+
+**With Docker.** The directory has a `Dockerfile` and a `compose.yaml`. Copy it into the
+application, add the service to its compose file, and give both the same secret - Compose
+reads it from the `.env` the application already has:
+
+```yaml
+services:
+    collaboration:
+        build: ./docker/collaboration-server
+        restart: unless-stopped
+        environment:
+            RICH_EDITOR_COLLABORATION_SECRET: ${RICH_EDITOR_COLLABORATION_SECRET:?}
+        volumes:
+            - collaboration:/data
+
+volumes:
+    collaboration:
+```
+
+The browser needs to reach it over TLS, so it goes behind the proxy that already serves the
+application, which has to pass the WebSocket upgrade on. With nginx in the same network, and
+`RICH_EDITOR_COLLABORATION_URL=wss://example.com/collaboration`:
+
+```nginx
+location /collaboration {
+    proxy_pass http://collaboration:1234;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_read_timeout 1h;
+}
+```
+
+**Restarting it.** `COLLABORATION_STORAGE` names a directory, `/data` in the container, that
+carries the open documents through a restart. Without it they come back from the browsers that
+still have them, which is fine until somebody opens the page faster than those reconnect: that
+editor finds the document empty and writes the record into it. The directory is for restarts
+only. A document is deleted from it when its last person leaves, and one a crash left behind
+is not used after five minutes, because by then the record may be newer. While people have
+documents open their unsaved text is in there, readable by the server's user alone.
+
+**Run one of them.** Two servers would each hold a document of the same name, and the people
+on one would not see the people on the other. Hocuspocus has a Redis extension for more than
+one; the example does not use it.
 
 **The token.** The field signs one for every page it renders: the document's name, read-only
 or not, the user's identifier and an expiry, as an HMAC-SHA256 with the shared secret. The
