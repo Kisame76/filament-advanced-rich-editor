@@ -1,6 +1,7 @@
 import { Schema } from 'prosemirror-model'
 import * as pmModel from 'prosemirror-model'
 import * as pmState from 'prosemirror-state'
+import { EditorView } from 'prosemirror-view'
 import { Mapping as RealMapping, ReplaceStep as RealReplaceStep, Transform } from 'prosemirror-transform'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness'
@@ -15,6 +16,7 @@ import { EVENT, announcer, dispatch, snapshot } from '../../resources/js/collabo
 import { caretFor, describe as describeBar, forgetOthers, peopleIn, renew, safeColor, selectionFor } from '../../resources/js/collaboration/presence.js'
 import { FIELD, clientIdFor, seed } from '../../resources/js/collaboration/seed.js'
 import { settingsOf, tokenSource } from '../../resources/js/collaboration/settings.js'
+import { STORED, addressBook, keepUploadsCurrent, replaceUploads } from '../../resources/js/collaboration/uploads.js'
 
 /**
  * The parts of sharing a field that are decisions rather than plumbing: the first version of a
@@ -427,6 +429,213 @@ describe('what the page around the field is told', () => {
             vi.runAllTimers()
 
             expect(send).toHaveBeenCalledTimes(1)
+        })
+    })
+})
+
+describe('a picture somebody uploaded into the document', () => {
+    const pictures = new Schema({
+        nodes: {
+            doc: { content: 'block+' },
+            paragraph: { group: 'block', content: 'inline*', toDOM: () => ['p', 0] },
+            image: {
+                group: 'inline',
+                inline: true,
+                attrs: { id: { default: null }, src: { default: null }, alt: { default: null } },
+                toDOM: ({ attrs }) => ['img', attrs],
+            },
+            text: { group: 'inline' },
+        },
+    })
+
+    const picture = (id, alt = null) => pictures.node('image', { id, src: `https://app.test/${id}?expires=1`, alt })
+    const stateOf = (...inline) =>
+        pmState.EditorState.create({ doc: pictures.node('doc', null, [pictures.node('paragraph', null, inline)]) })
+    const attrsIn = (doc) => {
+        const found = []
+
+        doc.descendants((node) => {
+            if (node.type.name === 'image') {
+                found.push(node.attrs)
+            }
+        })
+
+        return found
+    }
+
+    it('gets the id and the address it was stored under, everywhere it is', () => {
+        const state = stateOf(picture('upload', 'Harbour'), pictures.text(' and '), picture('other'), picture('upload'))
+        const tr = replaceUploads(state, { upload: { id: 'stored', src: 'https://app.test/stored.png' } })
+
+        expect(attrsIn(tr.doc)).toEqual([
+            { id: 'stored', src: 'https://app.test/stored.png', alt: 'Harbour' },
+            { id: 'other', src: 'https://app.test/other?expires=1', alt: null },
+            { id: 'stored', src: 'https://app.test/stored.png', alt: null },
+        ])
+    })
+
+    it('is not something this person did, and leaves their selection where it is', () => {
+        const start = stateOf(picture('upload'), pictures.text('text'))
+        const state = start.apply(start.tr.setSelection(pmState.NodeSelection.create(start.doc, 1)))
+        const tr = replaceUploads(state, { upload: { id: 'stored', src: 'x' } })
+
+        // Undo has to take back what they typed, not the id of a picture.
+        expect(tr.getMeta('addToHistory')).toBe(false)
+        expect(tr.selection.toJSON()).toEqual({ type: 'node', anchor: 1 })
+    })
+
+    it('is left alone where there is nothing to replace', () => {
+        const state = stateOf(picture('other'), pictures.node('image'))
+
+        expect(replaceUploads(state, { upload: { id: 'stored', src: 'x' } })).toBeNull()
+        // Not everything an object answers to is an upload.
+        expect(replaceUploads(stateOf(picture('constructor')), {})).toBeNull()
+        expect(replaceUploads(state, undefined)).toBeNull()
+    })
+
+    it('keeps the address it has where the stored one has none to offer', () => {
+        const tr = replaceUploads(stateOf(picture('upload')), { upload: { id: 'stored', src: null } })
+
+        expect(attrsIn(tr.doc)).toEqual([{ id: 'stored', src: 'https://app.test/upload?expires=1', alt: null }])
+    })
+
+    it('is asked about once, however many of it fail to load', async () => {
+        let now = 0
+        const ask = vi.fn(async (id) => ({ id, src: `https://app.test/${id}?expires=2` }))
+        const addressOf = addressBook(ask, () => now)
+
+        const [a, b] = await Promise.all([addressOf('upload'), addressOf('upload')])
+
+        expect(a).toEqual({ id: 'upload', src: 'https://app.test/upload?expires=2' })
+        expect(b).toBe(a)
+
+        // Drawn again from the document, which still has the old address.
+        now = 30_000
+        expect(await addressOf('upload')).toBe(a)
+        expect(ask).toHaveBeenCalledTimes(1)
+
+        // Long enough for that one to have run out, too.
+        now = 90_000
+        await addressOf('upload')
+        expect(ask).toHaveBeenCalledTimes(2)
+    })
+
+    it('stays broken where nobody has an answer', async () => {
+        expect(await addressBook(async () => null)('upload')).toBeNull()
+        expect(await addressBook(async () => ({ id: 'upload' }))('upload')).toBeNull()
+        expect(await addressBook(async () => { throw new Error('offline') })('upload')).toBeNull()
+    })
+
+    describe('on a page that has the document open', () => {
+        let view
+        let editor
+        let stop
+        let bound
+        let ask
+
+        const open = (...inline) => {
+            view = new EditorView(document.body.appendChild(document.createElement('div')), { state: stateOf(...inline) })
+            editor = { view, isDestroyed: false, isEditable: true }
+            stop = keepUploadsCurrent({ editor, document: 'post.1', isBound: () => bound, ask })
+        }
+
+        const stored = (uploads, name = 'post.1') =>
+            window.dispatchEvent(new CustomEvent(STORED, { detail: { document: name, uploads } }))
+
+        const element = (index = 0) => view.dom.querySelectorAll('img[id]')[index]
+
+        // What a browser does for a picture it could not load: an event that does not bubble.
+        const fails = async (img) => {
+            img.dispatchEvent(new Event('error'))
+            await new Promise((resolve) => setTimeout(resolve))
+        }
+
+        beforeEach(() => {
+            bound = true
+            ask = vi.fn(async (id) => ({ id, src: `https://app.test/${id}?expires=2` }))
+        })
+
+        afterEach(() => {
+            stop?.()
+            view?.destroy()
+            document.body.replaceChildren()
+        })
+
+        it('is replaced when a save says what became of it', () => {
+            open(picture('upload'))
+            stored({ upload: { id: 'stored', src: 'https://app.test/stored.png' } })
+
+            expect(attrsIn(view.state.doc)).toEqual([{ id: 'stored', src: 'https://app.test/stored.png', alt: null }])
+        })
+
+        it('is not touched by a save of another document, before the sharing starts, or after it ended', () => {
+            const uploads = { upload: { id: 'stored', src: 'x' } }
+
+            open(picture('upload'))
+
+            stored(uploads, 'post.2')
+            bound = false
+            stored(uploads)
+            bound = true
+            stop()
+            stored(uploads)
+
+            expect(attrsIn(view.state.doc)[0].id).toBe('upload')
+        })
+
+        it('gets a fresh address on this screen, and leaves the document to the others', async () => {
+            open(picture('other'), picture('upload'))
+            await fails(element(1))
+
+            expect(element(1).getAttribute('src')).toBe('https://app.test/upload?expires=2')
+            expect(element(0).getAttribute('src')).toBe('https://app.test/other?expires=1')
+            expect(attrsIn(view.state.doc)[1].src).toBe('https://app.test/upload?expires=1')
+        })
+
+        it('is not asked about again when the fresh address does not load either', async () => {
+            open(picture('upload'))
+            await fails(element())
+
+            const set = vi.spyOn(element(), 'setAttribute')
+
+            // Setting it again would load it again, fail again, and never end.
+            await fails(element())
+
+            expect(ask).toHaveBeenCalledTimes(1)
+            expect(set).not.toHaveBeenCalled()
+        })
+
+        it('is replaced for everybody when it turns out to have been stored', async () => {
+            ask = vi.fn(async () => ({ id: 'stored', src: 'https://app.test/stored.png' }))
+            open(picture('upload'))
+            await fails(element())
+
+            expect(attrsIn(view.state.doc)).toEqual([{ id: 'stored', src: 'https://app.test/stored.png', alt: null }])
+        })
+
+        it('is only shown, not replaced, to somebody who may not write', async () => {
+            ask = vi.fn(async () => ({ id: 'stored', src: 'https://app.test/stored.png' }))
+            open(picture('upload'))
+            editor.isEditable = false
+            await fails(element())
+
+            expect(attrsIn(view.state.doc)[0].id).toBe('upload')
+            expect(element().getAttribute('src')).toBe('https://app.test/stored.png')
+        })
+
+        it('is left alone where it has no id, or the page is gone when the answer comes', async () => {
+            open(pictures.node('image', { src: 'https://elsewhere.test/a.png' }), picture('upload'))
+            await fails(view.dom.querySelector('img[src^="https://elsewhere.test"]'))
+
+            expect(ask).not.toHaveBeenCalled()
+
+            const img = element()
+
+            img.dispatchEvent(new Event('error'))
+            editor.isDestroyed = true
+            await new Promise((resolve) => setTimeout(resolve))
+
+            expect(img.getAttribute('src')).toBe('https://app.test/upload?expires=1')
         })
     })
 })

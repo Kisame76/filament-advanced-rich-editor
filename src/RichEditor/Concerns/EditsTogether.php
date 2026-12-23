@@ -9,8 +9,10 @@ use Filament\Support\Components\Attributes\ExposedLivewireMethod;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\CollaborationToken;
+use Kisame76\FilamentAdvancedRichEditor\RichEditor\Media\SharedUploads;
 use Kisame76\FilamentAdvancedRichEditor\RichEditor\Plugins\CollaborationPlugin;
 use Livewire\Attributes\Renderless;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 /**
  * Several people in one field at the same time, each seeing the others type.
@@ -209,6 +211,75 @@ trait EditsTogether
             'user' => $this->getCollaborationUser(),
             'patience' => (int) (config('filament-advanced-rich-editor.collaboration.patience') ?? 4000),
         ]);
+    }
+
+    /**
+     * What everybody in this field's document knows about the uploads in it, or null where the
+     * field is not shared and an upload is nobody else's business.
+     */
+    public function getSharedUploads(): ?SharedUploads
+    {
+        return $this->isCollaborative() ? new SharedUploads((string) $this->getCollaborationDocument()) : null;
+    }
+
+    /**
+     * Makes every upload this page holds one that everybody in the document can store.
+     *
+     * For the dialog, which files an upload under its id without asking for it by that id. The
+     * other ways in do ask, and `getUploadedFileAttachment()` offers it there.
+     */
+    public function offerUploads(): void
+    {
+        $shared = $this->getSharedUploads();
+
+        if ($shared === null) {
+            return;
+        }
+
+        foreach ((array) data_get($this->getLivewire(), "componentFileAttachments.{$this->getStatePath()}") as $id => $file) {
+            if ($file instanceof TemporaryUploadedFile) {
+                $shared->offer((string) $id, $file);
+            }
+        }
+    }
+
+    /**
+     * Where a picture in the shared document is now, asked by a browser that could not load it.
+     *
+     * The address in the document is the one the first browser was given, and it may be good
+     * for an hour: the preview of an upload is, and so is the address of a private file.
+     * Answered for what this field would show anyway - an upload in this document, a file of
+     * the record, one the media browser lists - and for nothing else, since an id is only a
+     * string and on a disk it is a path.
+     *
+     * @return array{id: string, src: string}|null
+     */
+    #[ExposedLivewireMethod]
+    #[Renderless]
+    public function getSharedAttachmentForJs(string $id): ?array
+    {
+        $shared = $this->getSharedUploads();
+
+        if (($shared === null) || $this->isHidden()) {
+            return null;
+        }
+
+        $stored = $shared->stored($id);
+
+        if (($stored === null) && ($upload = $this->getUploadedFileAttachment($id))) {
+            $src = static::temporaryUrlOf($upload);
+        } elseif (($stored !== null) || $this->showsFileAttachment($id)) {
+            $id = (string) ($stored ?? $id);
+            $src = $this->getFileAttachmentUrl($id);
+        }
+
+        return filled($src ?? null) ? ['id' => $id, 'src' => $src] : null;
+    }
+
+    protected function showsFileAttachment(string $id): bool
+    {
+        return in_array($id, $this->getOriginalFileAttachmentPaths(), strict: true)
+            || ($this->hasMediaLibrary() && ($this->getMediaSource()?->details($id) !== null));
     }
 
     protected function getCollaborationSecret(): ?string

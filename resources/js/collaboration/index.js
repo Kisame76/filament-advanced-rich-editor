@@ -19,6 +19,7 @@ import { caretFor, describe, forgetOthers, peopleIn, renew, selectionFor } from 
 import { FIELD, seed } from './seed.js'
 import { settingsOf, tokenSource } from './settings.js'
 import { learnReplaceStep } from './transform-shim.js'
+import { keepUploadsCurrent } from './uploads.js'
 
 const NAME = 'arteCollaboration'
 
@@ -148,6 +149,13 @@ class Session {
         editor.on('transaction', this.onTransaction)
 
         this.unwrap = wrapSelectionSetter(editor, (selection) => this.mapped(selection))
+
+        this.leaveUploads = keepUploadsCurrent({
+            editor,
+            document: settings.document,
+            isBound: () => this.bound,
+            ask: (id) => wireFor(editor)?.callSchemaComponentMethod(settings.key, 'getSharedAttachmentForJs', { id }),
+        })
 
         this.guard = new Plugin({
             key: new PluginKey(`${NAME}Guard`),
@@ -375,6 +383,7 @@ class Session {
         this.editor.off('update', this.onUpdate)
         this.editor.off('transaction', this.onTransaction)
         this.unwrap()
+        this.leaveUploads()
         this.provider.destroy()
         this.doc.destroy()
         this.bar?.remove()

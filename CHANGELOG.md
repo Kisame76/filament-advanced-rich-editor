@@ -19,6 +19,17 @@ All notable changes to `filament-advanced-rich-editor` will be documented in thi
 
 ### Fixed
 
+- **A picture or file uploaded into a shared field is stored whoever saves, and stays stored.**
+  Since 1.12.0 a save by anybody but the uploader wrote the preview address of the upload into
+  the record, which stops working after about half an hour, and stored no file. The uploader's
+  own second save did the same, because the document kept the id from before the first one; on
+  a media library that belongs to the record, that save then removed the file it had just
+  stored. What an upload is and what it became is now known to every page that has the document
+  open, and the browser that saved writes the stored id and address into the document. Records
+  saved this way before keep what they were given: a picture whose `src` contains
+  `/preview-file/` has to be uploaded again
+- A picture in a shared field whose address has run out is loaded again under a fresh one,
+  instead of staying broken for whoever opened the page after that
 - The bar over a shared field names the others again as soon as a lost connection is back.
   Whoever was only reading was missing for up to 15 seconds after every reconnect, on this
   screen and on theirs: y-protocols takes people off the list when the connection closes but

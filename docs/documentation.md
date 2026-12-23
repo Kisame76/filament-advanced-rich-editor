@@ -4697,6 +4697,21 @@ somebody's typing. A [Filament action](#custom-tools) - a link, an image, anythi
 modal - still lands where its selection was, even when the others typed above it while the
 modal was open.
 
+**Pictures and files.** An upload is in everybody's document the moment it is made, and
+anybody can be the one who saves it: until then the application's cache remembers which
+temporary file its id stands for, and after that what it became. Whoever saves next, saves
+again or brings a deleted picture back with undo gets the same stored file, never a second
+one, and it is measured by the [accepted types](#media-browser) of the
+field of whoever saves. An address that has run out - the preview of an upload, the signed
+one of a private file - is asked for again by the browser that could not load it.
+
+Three things this needs or does not do. The cache has to outlive a request, so not the
+`array` driver, and with several application servers they share one, as they already have to
+share Livewire's temporary uploads. An upload that nobody saves within a day is gone, because
+Livewire clears those. And a description typed in the media browser for a file that is not
+saved yet stays with the person who typed it: if somebody else saves first, the picture in the
+document has it and the library does not.
+
 **Two first versions.** The first editor to find the shared document empty writes its
 content into it. Two editors that open the same untouched document within the same moment
 write the same first version, and it is kept once. Two that start from different content -
@@ -4718,7 +4733,7 @@ back over what the others wrote since; the shared document is already what survi
 reply.
 
 The browser side is the one file in this package that is built rather than written:
-`resources/dist/js/collaboration.js`, about 150 KB (48 KB compressed), loaded only by fields
+`resources/dist/js/collaboration.js`, about 160 KB (50 KB compressed), loaded only by fields
 that are shared. It uses the TipTap and ProseMirror that Filament already runs rather than a
 copy of its own.
 
