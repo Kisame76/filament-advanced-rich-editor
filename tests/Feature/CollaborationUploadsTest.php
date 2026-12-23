@@ -102,6 +102,8 @@ it('is one file, whoever saves next and however often', function (): void {
 });
 
 it('stays stored while the page it was uploaded on still holds it', function (): void {
+    requires('spatie/laravel-medialibrary');
+
     // A media library that takes the same file twice. A disk names it after the upload and
     // the usual library recognises the bytes, so on both a second copy would go unnoticed.
     $post = MediaPost::create(['title' => 'Post', 'content' => '']);
@@ -118,6 +120,8 @@ it('stays stored while the page it was uploaded on still holds it', function ():
 });
 
 it('is spared by the sweep of a save that only knows it by its first id', function (): void {
+    requires('spatie/laravel-medialibrary');
+
     $post = MediaPost::create(['title' => 'Post', 'content' => '']);
     $page = fn (): AdvancedRichEditor => ($this->page)($post->fresh())->spatieMediaLibrary();
     $ada = $page();
