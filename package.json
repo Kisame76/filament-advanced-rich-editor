@@ -11,11 +11,11 @@
     "lint:fix": "biome lint --write"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
+    "@biomejs/biome": "2.6.11",
     "@hocuspocus/provider": "4.11.0",
     "@tiptap/y-tiptap": "3.3.2",
     "esbuild": "0.28.2",
-    "jsdom": "^31.2.0",
+    "jsdom": "^31.3.0",
     "vitest": "^5.1.2",
     "y-protocols": "1.0.7",
     "yjs": "13.6.33"
