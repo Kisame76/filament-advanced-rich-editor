@@ -2,6 +2,15 @@
 
 All notable changes to `filament-advanced-rich-editor` will be documented in this file.
 
+## Unreleased
+
+### Changed
+
+- The collaboration bundle (`resources/dist/js/collaboration.js`) is built with
+  `@hocuspocus/provider` 4.11.0, and `examples/collaboration-server` runs Hocuspocus 4.11.0.
+  In the bundle only the version number differs, so nothing changes for a project that stays
+  on 1.14.0; the server now logs a failing hook once instead of once per extension
+
 ## 1.14.0 - 2026-12-24
 
 ### Added
